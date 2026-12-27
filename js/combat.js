@@ -703,7 +703,7 @@ export class NavalCombatEngine {
       if (jet.hp <= 0) {
         this.spawnExplosion(jet.x, jet.y, 20, '#f97316');
         audio.playExplosion(false);
-        this.addFloatingText(jet.x, jet.y - 16, `${jet.slot.callsign} DOWN!`, '#ef4444');
+        this.addFloatingText(jet.x, jet.y - 16, `${jet.slot.callsign} lost`, '#e5484d');
         jet.slot.state = 'DESTROYED';
         jet.slot.entity = null;
         this.jetsLost += 1;
@@ -1610,8 +1610,8 @@ export class NavalCombatEngine {
     const my = 68;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(7, 16, 24, 0.84)';
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.fillStyle = 'rgba(16, 18, 24, 0.88)';
+    ctx.strokeStyle = 'rgba(238, 240, 245, 0.12)';
     ctx.lineWidth = 1;
     ctx.fillRect(mx, my, mw, mh);
     ctx.strokeRect(mx, my, mw, mh);
