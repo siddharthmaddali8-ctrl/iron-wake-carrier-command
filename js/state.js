@@ -39,7 +39,7 @@ export function createJetInstance(typeId, callsignNum) {
 
 export function createInitialState() {
   return {
-    carrierName: 'CVN-41 RESOLUTE',
+    carrierName: 'CVN-41 Resolute',
     day: 1,
     funds: 1200,
     hull: 800,
