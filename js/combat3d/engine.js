@@ -57,17 +57,22 @@ export class NavalCombat3DEngine {
     );
 
     this.camera = new THREE.PerspectiveCamera(64, w / h, 1.0, 3400);
-    this.sunDir = new THREE.Vector3(0.42, 0.28, -0.86).normalize();
+    // Golden-hour cross-lighting so mountain faces, foliage, Nimitz carrier, and jets are richly illuminated
+    this.sunDir = new THREE.Vector3(0.65, 0.44, 0.62).normalize();
 
     // PBR Environment & Lighting
     this.envRT = createPBREnvironment(this.renderer);
     this.scene.environment = this.envRT.texture;
 
-    const sunLight = new THREE.DirectionalLight('#ffdfb0', 2.8);
+    const sunLight = new THREE.DirectionalLight('#ffe4bc', 3.4);
     sunLight.position.copy(this.sunDir).multiplyScalar(800);
     this.scene.add(sunLight);
 
-    const hemiLight = new THREE.HemisphereLight('#7aa6cc', '#19242e', 0.95);
+    const rimLight = new THREE.DirectionalLight('#8ec5fc', 1.25);
+    rimLight.position.set(-500, 320, -600);
+    this.scene.add(rimLight);
+
+    const hemiLight = new THREE.HemisphereLight('#a8d0f0', '#2b3e30', 1.45);
     this.scene.add(hemiLight);
 
     // 1. Volumetric Clouds Sky Dome
@@ -97,13 +102,13 @@ export class NavalCombat3DEngine {
     const dpr = this.renderer.getPixelRatio();
     this.postFX = new NavalPostFX(this.renderer, Math.floor(w * dpr), Math.floor(h * dpr));
 
-    // Carrier state & 3D model positioned at south mouth of canyon
-    const startZ = 620;
+    // Carrier state & 3D USS Carl Vinson Nimitz positioned right below your launch path
+    const startZ = 560;
     const startX = canyonCenterX(startZ);
     this.carrier = {
-      x: startX,
+      x: startX + 28,
       y: 0,
-      z: startZ,
+      z: startZ - 140,
       hp: state.hull,
       maxHp: this.stats.maxHull,
       fuel: state.fuel,
@@ -116,7 +121,7 @@ export class NavalCombat3DEngine {
       launchesMade: 1
     };
     this.carrierMesh = createCarrierModel();
-    this.carrierMesh.position.set(startX, 0, startZ);
+    this.carrierMesh.position.set(this.carrier.x, 0, this.carrier.z);
     this.scene.add(this.carrierMesh);
 
     // Map persistent air wing slots
