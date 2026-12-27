@@ -5,20 +5,20 @@
 
 import * as THREE from 'three';
 
-// --- 1. OCEAN WAVE SPECTRUM ---
+// --- 1. NATURAL OCEAN WAVE SPECTRUM (Anti-Aliased Swells + Rotated Multi-Octave Fragment Normals) ---
 export function createOceanWaveSpectrum(sunDir, weather) {
-  const geo = new THREE.PlaneGeometry(3400, 3400, 180, 180);
+  const geo = new THREE.PlaneGeometry(3400, 3400, 140, 140);
   geo.rotateX(-Math.PI / 2);
 
-  const choppiness = 0.65 + (weather.windSpeed / 48) * 1.45;
+  const choppiness = 0.65 + (weather.windSpeed / 48) * 1.35;
 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uSunDir: { value: sunDir.clone().normalize() },
       uChoppiness: { value: choppiness },
-      uFogColor: { value: new THREE.Color(weather.fogAlpha > 0.2 ? '#4d5c6d' : '#1d2b3a') },
-      uFogDensity: { value: 0.00042 + weather.fogAlpha * 0.0012 }
+      uFogColor: { value: new THREE.Color(weather.fogAlpha > 0.2 ? '#6e7f91' : '#506478') },
+      uFogDensity: { value: 0.00032 + weather.fogAlpha * 0.0010 }
     },
     vertexShader: `
       uniform float uTime;
@@ -27,7 +27,7 @@ export function createOceanWaveSpectrum(sunDir, weather) {
       varying vec3 vNormal;
       varying float vCrest;
 
-      // 8-component directional wave spectrum (Gerstner dispersion)
+      // Long-wavelength ocean swells (all wavelengths well above mesh Nyquist to prevent any grid aliasing)
       void addWave(vec2 pos, vec2 dir, float amp, float wl, float speed, inout vec3 disp, inout vec3 tang, inout vec3 bino, inout float crest) {
         float k = 6.2831853 / wl;
         float c = sqrt(9.8 / k) * speed;
@@ -53,12 +53,10 @@ export function createOceanWaveSpectrum(sunDir, weather) {
         vec3 bino = vec3(0.0, 0.0, 1.0);
         float crest = 0.0;
 
-        addWave(wp.xz, vec2( 0.85,  0.52), 1.05, 130.0, 1.0, disp, tang, bino, crest);
-        addWave(wp.xz, vec2(-0.42,  0.91), 0.72,  82.0, 1.1, disp, tang, bino, crest);
-        addWave(wp.xz, vec2( 0.25, -0.96), 0.48,  52.0, 1.2, disp, tang, bino, crest);
-        addWave(wp.xz, vec2(-0.92, -0.38), 0.34,  34.0, 1.3, disp, tang, bino, crest);
-        addWave(wp.xz, vec2( 0.64, -0.76), 0.22,  21.0, 1.4, disp, tang, bino, crest);
-        addWave(wp.xz, vec2(-0.71,  0.70), 0.14,  13.5, 1.5, disp, tang, bino, crest);
+        addWave(wp.xz, vec2( 0.87,  0.49), 1.25, 260.0, 1.00, disp, tang, bino, crest);
+        addWave(wp.xz, vec2(-0.37,  0.93), 0.88, 175.0, 1.08, disp, tang, bino, crest);
+        addWave(wp.xz, vec2( 0.31, -0.95), 0.56, 118.0, 1.15, disp, tang, bino, crest);
+        addWave(wp.xz, vec2(-0.91, -0.41), 0.38,  84.0, 1.22, disp, tang, bino, crest);
 
         wp.xyz += disp;
         vWorldPos = wp.xyz;
@@ -77,59 +75,79 @@ export function createOceanWaveSpectrum(sunDir, weather) {
       varying vec3 vNormal;
       varying float vCrest;
 
+      // Smooth gradient-free 2D hash & rotated FBM (zero axis-aligned grid artifacts)
       float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
       }
 
-      float noise(vec2 p) {
+      float vnoise(vec2 p) {
         vec2 i = floor(p);
         vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
+        vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
         return mix(
-          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-          f.y
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
         );
+      }
+
+      // Multi-octave rotated sea surface height for per-pixel analytic normal perturbation
+      float seaHeight(vec2 p) {
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        float h = 0.0;
+        float amp = 0.55;
+        vec2 q = p * 0.032;
+        for (int i = 0; i < 4; i++) {
+          float n1 = vnoise(q + vec2(uTime * 0.42, -uTime * 0.27));
+          float n2 = vnoise(q * 1.13 - vec2(uTime * 0.31, uTime * 0.46));
+          h += (n1 * 0.5 + n2 * 0.5) * amp;
+          q = rot * q * 2.17 + vec2(17.3, 9.1);
+          amp *= 0.48;
+        }
+        return h;
       }
 
       void main() {
         vec3 V = normalize(cameraPosition - vWorldPos);
+        float dist = length(cameraPosition - vWorldPos);
 
-        // Capillary micro-ripples for high-frequency wave spectrum detail
-        vec2 uv1 = vWorldPos.xz * 0.08 + vec2(uTime * 0.35, -uTime * 0.22);
-        vec2 uv2 = vWorldPos.xz * 0.21 + vec2(-uTime * 0.48, uTime * 0.31);
-        float r1 = noise(uv1) * 2.0 - 1.0;
-        float r2 = noise(uv2) * 2.0 - 1.0;
-        vec3 N = normalize(vNormal + vec3(r1 * 0.08 + r2 * 0.05, 0.0, r2 * 0.08 - r1 * 0.05));
+        // Distance-attenuated finite-difference normal from rotated multi-octave FBM
+        float eps = clamp(0.35 + dist * 0.0012, 0.35, 3.0);
+        float hC = seaHeight(vWorldPos.xz);
+        float hX = seaHeight(vWorldPos.xz + vec2(eps, 0.0));
+        float hZ = seaHeight(vWorldPos.xz + vec2(0.0, eps));
+        float detailFade = 1.0 / (1.0 + dist * 0.0014);
+        vec3 microN = normalize(vec3((hC - hX) * 2.4 * detailFade, 1.0, (hC - hZ) * 2.4 * detailFade));
+        vec3 N = normalize(mix(vNormal, microN, 0.68));
 
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.2);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.5);
         fresnel = clamp(0.04 + fresnel * 0.92, 0.0, 1.0);
 
-        vec3 deepWater = vec3(0.02, 0.08, 0.14);
-        vec3 shallowScatter = vec3(0.05, 0.24, 0.30);
-        vec3 skyRefl = mix(vec3(0.18, 0.28, 0.40), vec3(0.55, 0.63, 0.72), clamp(1.0 - V.y * 2.0, 0.0, 1.0));
+        vec3 deepWater = vec3(0.025, 0.095, 0.165);
+        vec3 shallowScatter = vec3(0.06, 0.28, 0.34);
+        vec3 skyRefl = mix(vec3(0.24, 0.38, 0.52), vec3(0.68, 0.76, 0.84), clamp(1.0 - V.y * 1.8, 0.0, 1.0));
 
-        // Subsurface wave crest scattering
-        float sss = pow(max(dot(V, -uSunDir + N * 0.45), 0.0), 3.0) * clamp(vCrest * 0.45, 0.0, 1.0);
-        vec3 waterCol = mix(deepWater, shallowScatter, clamp(vCrest * 0.25, 0.0, 0.6)) + shallowScatter * sss * 0.85;
+        // Subsurface turquoise crest scatter
+        float sss = pow(max(dot(V, -uSunDir + N * 0.45), 0.0), 3.0) * clamp((vCrest + hC) * 0.35, 0.0, 1.0);
+        vec3 waterCol = mix(deepWater, shallowScatter, clamp(vCrest * 0.22 + hC * 0.18, 0.0, 0.55)) + shallowScatter * sss * 0.9;
 
-        // Sun specular glitter
+        // Crisp sun glitter + broad sky sheen
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 180.0) * 2.8;
-        float broadSpec = pow(max(dot(N, H), 0.0), 22.0) * 0.28;
-        vec3 sunCol = vec3(1.0, 0.86, 0.64);
+        float spec = pow(max(dot(N, H), 0.0), 220.0) * 3.2;
+        float broadSpec = pow(max(dot(N, H), 0.0), 26.0) * 0.32;
+        vec3 sunCol = vec3(1.0, 0.89, 0.68);
 
         vec3 col = mix(waterCol, skyRefl, fresnel) + sunCol * (spec + broadSpec);
 
-        // Whitecap foam on steep wave peaks
-        float foamNoise = noise(vWorldPos.xz * 0.28 + uTime * 0.4);
-        float foam = smoothstep(1.35, 2.35, vCrest + foamNoise * 0.65);
-        col = mix(col, vec3(0.84, 0.89, 0.93), foam * 0.55);
+        // Organic wind-blown whitecaps on wave crests
+        float foam = smoothstep(1.65, 2.55, vCrest + hC * 1.15);
+        col = mix(col, vec3(0.88, 0.92, 0.96), foam * 0.48 * detailFade);
 
-        // Distance atmospheric fog
-        float dist = length(cameraPosition - vWorldPos);
-        float fogAmt = 1.0 - exp(-pow(dist * uFogDensity, 1.65));
-        col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.92));
+        // Smooth atmospheric horizon blend
+        float fogAmt = 1.0 - exp(-pow(dist * uFogDensity, 1.6));
+        col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.90));
 
         gl_FragColor = vec4(col, 1.0);
       }
