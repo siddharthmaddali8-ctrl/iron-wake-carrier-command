@@ -8,6 +8,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -47,17 +54,28 @@
       <section id="port-content" class="port-content"></section>
     </main>
 
-    <!-- LIVE NAVAL COMBAT VIEW -->
+    <!-- LIVE 3D THIRD-PERSON NAVAL COMBAT VIEW -->
     <main id="combat-view" class="combat-view hidden">
       <canvas id="combat-canvas"></canvas>
+
+      <!-- 3D Flight Reticle & Telemetry Crosshair -->
+      <div class="flight-reticle" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="18" stroke="rgba(238,240,245,0.45)" stroke-width="1.2" stroke-dasharray="4 4"/>
+          <line x1="8" y1="32" x2="22" y2="32" stroke="rgba(224,161,54,0.85)" stroke-width="1.4"/>
+          <line x1="42" y1="32" x2="56" y2="32" stroke="rgba(224,161,54,0.85)" stroke-width="1.4"/>
+          <line x1="32" y1="12" x2="32" y2="22" stroke="rgba(238,240,245,0.55)" stroke-width="1.2"/>
+          <circle cx="32" cy="32" r="2" fill="#e0a136"/>
+        </svg>
+      </div>
 
       <div class="combat-hud-top">
         <div class="hud-bar" id="hud-op-info"></div>
         <div class="hud-bar hud-controls-hint">
-          <span><kbd>WASD</kbd> Helm</span>
-          <span>Click ship to lock</span>
-          <span><kbd>L</kbd> Launch</span>
-          <span><kbd>Space</kbd> Salvo</span>
+          <span><kbd>WASD</kbd> Fly</span>
+          <span><kbd>Shift</kbd> Afterburner</span>
+          <span><kbd>Click</kbd> Vulcan</span>
+          <span><kbd>Space</kbd> Missile</span>
         </div>
         <div class="hud-top-right">
           <div class="hud-bar" id="hud-hostiles"></div>
@@ -66,7 +84,7 @@
       </div>
 
       <aside class="combat-hud-right">
-        <div class="hud-panel-title">Carrier systems</div>
+        <div class="hud-panel-title">Flight &amp; carrier systems</div>
         <button class="ability-btn" id="btn-salvo">
           <div class="ability-row">
             <span class="ability-name">Missile salvo</span>
@@ -76,7 +94,7 @@
         </button>
         <button class="ability-btn" id="btn-ecm">
           <div class="ability-row">
-            <span class="ability-name">ECM jamming</span>
+            <span class="ability-name">ECM flares</span>
             <kbd>E</kbd>
           </div>
           <span class="ability-meta" id="meta-ecm">Ready</span>
@@ -91,17 +109,17 @@
         <div class="hud-divider"></div>
         <button class="ability-btn" id="btn-launch-next">
           <div class="ability-row">
-            <span class="ability-name">Launch next jet</span>
+            <span class="ability-name">Launch wingman</span>
             <kbd>L</kbd>
           </div>
           <span class="ability-meta" id="meta-catapult">Catapult ready</span>
         </button>
         <button class="ability-btn" id="btn-all-rtb">
           <div class="ability-row">
-            <span class="ability-name">Recall all wings</span>
+            <span class="ability-name">Cycle target</span>
             <kbd>R</kbd>
           </div>
-          <span class="ability-meta">Order RTB</span>
+          <span class="ability-meta">Lock nearest hostile</span>
         </button>
       </aside>
 
