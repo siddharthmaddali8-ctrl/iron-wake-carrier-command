@@ -1,13 +1,18 @@
-// Iron Wake 3D — PBR Environment, Fighter Jets, Carrier & Enemy Warships
+// Iron Wake 3D — Real Military GLB Model Loader & PBR Asset Pipeline
+// Models: Eurofighter Typhoon FGR4, USS Carl Vinson (CVN-70), CG-57 Aegis Cruiser,
+// LPD-17 Warship, Foch Rival Carrier, AIM-120 AMRAAM Missile.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const loader = new GLTFLoader();
+const glbCache = new Map();
 
 // Procedural PMREM environment cubemap for crisp PBR metallic reflections
 export function createPBREnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
 
-  // Sky-to-ocean gradient dome
   const domeGeo = new THREE.SphereGeometry(60, 24, 16);
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -43,231 +48,245 @@ export function createPBREnvironment(renderer) {
   return rt;
 }
 
-// Detailed multi-part PBR Fighter Jet
+function loadGLBOnce(url) {
+  if (!glbCache.has(url)) {
+    const p = new Promise((resolve, reject) => {
+      loader.load(
+        url,
+        (gltf) => resolve(gltf.scene),
+        undefined,
+        (err) => {
+          console.warn(`Failed to load GLB ${url}:`, err);
+          reject(err);
+        }
+      );
+    });
+    glbCache.set(url, p);
+  }
+  return glbCache.get(url);
+}
+
+// Auto-orient a loaded GLB so Y is up and -Z is forward, then scale to targetLength
+function normalizeAsset(rawScene, targetLength, { sinkRatio = 0.0, tintHex = null, yawFix = 0, hideGear = false, hideWake = false } = {}) {
+  const clone = rawScene.clone(true);
+
+  // Strip baked wake planes (which bloat bounding boxes 5x) and optional landing gear
+  const toRemove = [];
+  clone.traverse((obj) => {
+    const n = (obj.name || '').toLowerCase();
+    if (hideGear && (n.includes('gear') || n.includes('wheel') || n.includes('strut') || n.includes('tire') || n.includes('door'))) {
+      obj.visible = false;
+    }
+    if (hideWake && n.includes('wake')) {
+      toRemove.push(obj);
+    }
+  });
+  for (const r of toRemove) {
+    if (r.parent) r.parent.remove(r);
+  }
+
+  // Separate pivots so Z-up -> Y-up rotation never gimbal-mixes with Y yaw rotation
+  const zUpPivot = new THREE.Group();
+  zUpPivot.add(clone);
+
+  const yawPivot = new THREE.Group();
+  yawPivot.add(zUpPivot);
+
+  const holder = new THREE.Group();
+  holder.add(yawPivot);
+
+  holder.updateMatrixWorld(true);
+  let box = new THREE.Box3().setFromObject(clone);
+  let size = new THREE.Vector3();
+  box.getSize(size);
+
+  // If Z is clearly the smallest axis (Z-up export), rotate -90 deg around X on inner pivot
+  if (size.z < size.y * 0.65 && size.z < size.x * 0.65) {
+    zUpPivot.rotation.x = -Math.PI / 2;
+    holder.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(zUpPivot);
+    box.getSize(size);
+  }
+
+  // Ensure longest horizontal axis runs along Z (-Z forward) on outer yawPivot
+  if (size.x > size.z * 1.15) {
+    yawPivot.rotation.y += Math.PI / 2;
+    holder.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(yawPivot);
+    box.getSize(size);
+  }
+
+  if (yawFix !== 0) {
+    yawPivot.rotation.y += yawFix;
+    holder.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(yawPivot);
+    box.getSize(size);
+  }
+
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = targetLength / maxDim;
+  yawPivot.scale.multiplyScalar(scale);
+
+  holder.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(yawPivot);
+  const center = new THREE.Vector3();
+  box.getCenter(center);
+  box.getSize(size);
+
+  yawPivot.position.x -= center.x;
+  yawPivot.position.z -= center.z;
+  if (sinkRatio > 0) {
+    // Sit hull cleanly on waterline
+    yawPivot.position.y -= box.min.y + size.y * sinkRatio;
+  } else {
+    yawPivot.position.y -= center.y;
+  }
+
+  // Enhance PBR response for crisp metallic speculars & optional faction tint
+  const tintColor = tintHex ? new THREE.Color(tintHex) : null;
+  clone.traverse((obj) => {
+    if (obj.isMesh && obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const upgraded = mats.map((m) => {
+        const cm = m.clone();
+        if ('envMapIntensity' in cm) cm.envMapIntensity = 1.45;
+        if ('roughness' in cm && cm.roughness > 0.72) cm.roughness = 0.52;
+        if ('metalness' in cm && cm.metalness < 0.25) cm.metalness = 0.38;
+        if (tintColor && cm.color) {
+          cm.color.lerp(tintColor, 0.24);
+        }
+        return cm;
+      });
+      obj.material = Array.isArray(obj.material) ? upgraded : upgraded[0];
+    }
+  });
+
+  return holder;
+}
+
+// Create real 3D Fighter Jet (async swaps in Eurofighter Typhoon GLB with afterburner plumes)
 export function createJetModel(spec, isEnemy = false) {
   const group = new THREE.Group();
-
-  const hullColor = isEnemy ? '#4a262c' : (spec?.id === 'lightning' ? '#2c323b' : '#6c7785');
-  const accentColor = isEnemy ? '#e5484d' : (spec?.color || '#e0a136');
-
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: hullColor,
-    metalness: 0.74,
-    roughness: 0.28,
-    envMapIntensity: 1.35
-  });
-
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: accentColor,
-    metalness: 0.6,
-    roughness: 0.35,
-    envMapIntensity: 1.2
-  });
-
-  const canopyMat = new THREE.MeshPhysicalMaterial({
-    color: '#0c1a26',
-    metalness: 0.18,
-    roughness: 0.06,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.8
-  });
-
   const burnerMat = new THREE.MeshBasicMaterial({
     color: isEnemy ? '#ff5733' : '#ffaa33'
   });
-
-  // Main fuselage (points along -Z forward)
-  const fuselage = new THREE.Mesh(new THREE.ConeGeometry(0.95, 9.2, 8), bodyMat);
-  fuselage.rotation.x = -Math.PI / 2;
-  fuselage.scale.set(1.1, 1.0, 0.65);
-  group.add(fuselage);
-
-  // Rear engine housing
-  const rear = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 3.8), bodyMat);
-  rear.position.set(0, -0.05, 2.1);
-  group.add(rear);
-
-  // Swept main wings
-  const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -1.8);
-  wingShape.lineTo(5.6, 1.6);
-  wingShape.lineTo(5.6, 2.7);
-  wingShape.lineTo(0, 1.8);
-  wingShape.closePath();
-
-  const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.16, bevelEnabled: false });
-  wingGeo.rotateX(Math.PI / 2);
-
-  const rightWing = new THREE.Mesh(wingGeo, bodyMat);
-  rightWing.position.set(0.3, 0.05, 0.2);
-  group.add(rightWing);
-
-  const leftWing = rightWing.clone();
-  leftWing.scale.x = -1;
-  leftWing.position.x = -0.3;
-  group.add(leftWing);
-
-  // Horizontal stabilizers
-  const stabGeo = new THREE.BoxGeometry(4.4, 0.12, 1.3);
-  const stab = new THREE.Mesh(stabGeo, bodyMat);
-  stab.position.set(0, 0.05, 3.6);
-  group.add(stab);
-
-  // Twin canted vertical tail fins
-  const finGeo = new THREE.BoxGeometry(0.14, 1.65, 1.7);
-  const finL = new THREE.Mesh(finGeo, trimMat);
-  finL.position.set(-0.9, 0.85, 3.1);
-  finL.rotation.z = 0.28;
-  group.add(finL);
-
-  const finR = new THREE.Mesh(finGeo, trimMat);
-  finR.position.set(0.9, 0.85, 3.1);
-  finR.rotation.z = -0.28;
-  group.add(finR);
-
-  // Glass clearcoat cockpit canopy
-  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.72, 12, 10), canopyMat);
-  canopy.scale.set(0.82, 0.65, 2.35);
-  canopy.position.set(0, 0.48, -1.2);
-  group.add(canopy);
-
-  // Twin afterburner nozzles + glowing inner plumes
-  const nozzleGeo = new THREE.CylinderGeometry(0.34, 0.42, 0.9, 8);
-  nozzleGeo.rotateX(Math.PI / 2);
-  const plumeGeo = new THREE.ConeGeometry(0.3, 2.6, 8);
+  const plumeGeo = new THREE.ConeGeometry(0.32, 3.0, 10);
   plumeGeo.rotateX(Math.PI / 2);
 
   const burners = [];
-  for (const sx of [-0.52, 0.52]) {
-    const noz = new THREE.Mesh(nozzleGeo, new THREE.MeshStandardMaterial({ color: '#1b1f26', metalness: 0.9, roughness: 0.25 }));
-    noz.position.set(sx, -0.05, 4.15);
-    group.add(noz);
-
+  for (const sx of [-0.46, 0.46]) {
     const plume = new THREE.Mesh(plumeGeo, burnerMat);
-    plume.position.set(sx, -0.05, 5.5);
+    plume.position.set(sx, -0.1, 6.2);
     group.add(plume);
     burners.push(plume);
   }
-
   group.userData.burners = burners;
+
+  const tint = isEnemy ? '#8a2b30' : (spec?.id === 'lightning' ? '#2c3440' : null);
+
+  loadGLBOnce('assets/models/fighter.glb')
+    .then((raw) => {
+      const normalized = normalizeAsset(raw, 13.0, { tintHex: tint, yawFix: 0, hideGear: true });
+      group.add(normalized);
+    })
+    .catch(() => {
+      // Minimal fallback if GLB fails
+      const fb = new THREE.Mesh(
+        new THREE.ConeGeometry(1.1, 10, 8),
+        new THREE.MeshStandardMaterial({ color: '#6c7785', metalness: 0.7, roughness: 0.3 })
+      );
+      fb.rotation.x = -Math.PI / 2;
+      group.add(fb);
+    });
+
   return group;
 }
 
-// Detailed PBR 3D Aircraft Carrier (CVN-41 Resolute)
+// Create real 3D USS Carl Vinson Nimitz-class Aircraft Carrier
 export function createCarrierModel() {
   const group = new THREE.Group();
 
-  const hullMat = new THREE.MeshStandardMaterial({
-    color: '#323a45',
-    metalness: 0.65,
-    roughness: 0.42,
-    envMapIntensity: 1.2
-  });
-
-  const deckMat = new THREE.MeshStandardMaterial({
-    color: '#252a32',
-    metalness: 0.3,
-    roughness: 0.72
-  });
-
-  const stripeMat = new THREE.MeshBasicMaterial({ color: '#dce2eb' });
-  const catMat = new THREE.MeshBasicMaterial({ color: '#e0a136' });
-
-  // Lower armored hull
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(28, 10, 126), hullMat);
-  hull.position.set(0, 3.5, 0);
-  group.add(hull);
-
-  // Flight deck overhang
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(36, 1.8, 134), deckMat);
-  deck.position.set(0, 9.2, 0);
-  group.add(deck);
-
-  // Runway centerline stripes
-  for (let z = -54; z <= 54; z += 14) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 7.5), stripeMat);
-    dash.rotation.x = -Math.PI / 2;
-    dash.position.set(-4, 10.18, z);
-    group.add(dash);
-  }
-
-  // Forward catapult rails
-  for (const cx of [3.5, 9.5]) {
-    const rail = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 48), catMat);
-    rail.rotation.x = -Math.PI / 2;
-    rail.position.set(cx, 10.18, -36);
-    group.add(rail);
-  }
-
-  // Starboard island tower
-  const island = new THREE.Mesh(new THREE.BoxGeometry(8, 18, 22), hullMat);
-  island.position.set(13.5, 18, 12);
-  group.add(island);
-
-  // Bridge windows
-  const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(8.3, 2.4, 14),
-    new THREE.MeshPhysicalMaterial({ color: '#0b141e', metalness: 0.2, roughness: 0.08, clearcoat: 1 })
-  );
-  bridge.position.set(13.5, 22, 10);
-  group.add(bridge);
-
-  // Rotating AEGIS radar bar
-  const radar = new THREE.Mesh(new THREE.BoxGeometry(7.5, 1.1, 1.2), new THREE.MeshStandardMaterial({ color: '#c4cdd9', metalness: 0.85, roughness: 0.2 }));
-  radar.position.set(13.5, 29, 12);
-  group.add(radar);
-  group.userData.radar = radar;
+  loadGLBOnce('assets/models/carrier.glb')
+    .then((raw) => {
+      const normalized = normalizeAsset(raw, 210, { sinkRatio: 0.08, hideWake: true });
+      group.add(normalized);
+    })
+    .catch(() => {
+      const fb = new THREE.Mesh(
+        new THREE.BoxGeometry(34, 12, 160),
+        new THREE.MeshStandardMaterial({ color: '#323a45', metalness: 0.6, roughness: 0.45 })
+      );
+      fb.position.y = 5;
+      group.add(fb);
+    });
 
   return group;
 }
 
-// Detailed PBR 3D Enemy Warship
+// Create real 3D Enemy Warships (CG-57 Aegis Cruiser, LPD-17 Warship, Foch Rival Carrier)
 export function createEnemyShipModel(spec) {
   const group = new THREE.Group();
-  const scale = spec.size / 18;
 
-  const hullMat = new THREE.MeshStandardMaterial({
-    color: '#3a2d33',
-    metalness: 0.68,
-    roughness: 0.38,
-    envMapIntensity: 1.25
-  });
-  const topMat = new THREE.MeshStandardMaterial({
-    color: '#523b42',
-    metalness: 0.55,
-    roughness: 0.45
-  });
-  const beaconMat = new THREE.MeshBasicMaterial({ color: '#e5484d' });
+  let url = 'assets/models/cruiser.glb';
+  let targetLen = 92;
+  if (spec.id === 'carrier') {
+    url = 'assets/models/rival_carrier.glb';
+    targetLen = 175;
+  } else if (spec.id === 'battleship') {
+    url = 'assets/models/cruiser.glb';
+    targetLen = 148;
+  } else if (spec.id === 'cruiser' || spec.id === 'destroyer') {
+    url = 'assets/models/cruiser.glb';
+    targetLen = spec.id === 'cruiser' ? 122 : 106;
+  } else if (spec.id === 'frigate') {
+    url = 'assets/models/warship.glb';
+    targetLen = 92;
+  } else if (spec.id === 'patrol') {
+    url = 'assets/models/cruiser.glb';
+    targetLen = 76;
+  }
 
-  const len = 36 * scale;
-  const wid = (spec.launchesJets ? 14 : 9.5) * scale;
-  const hgt = 5.5 * scale;
-
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(wid, hgt, len), hullMat);
-  hull.position.y = hgt * 0.4;
-  group.add(hull);
-
-  // Bow wedge
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(wid * 0.62, len * 0.28, 4), hullMat);
-  bow.rotation.x = -Math.PI / 2;
-  bow.rotation.y = Math.PI / 4;
-  bow.position.set(0, hgt * 0.42, -len * 0.58);
-  group.add(bow);
-
-  // Superstructure / Island
-  const sup = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.58, hgt * 1.45, len * 0.34), topMat);
-  sup.position.set(spec.launchesJets ? wid * 0.26 : 0, hgt * 1.35, len * 0.05);
-  group.add(sup);
-
-  // Naval radar mast + red hostile beacon
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, hgt * 1.3, 6), topMat);
-  mast.position.set(sup.position.x, hgt * 2.55, sup.position.z);
-  group.add(mast);
-
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.05 * Math.max(0.8, scale * 0.6), 8, 8), beaconMat);
-  beacon.position.set(sup.position.x, hgt * 3.25, sup.position.z);
+  // Subtle hostile radar marker beacon above mast for long-range target spotting
+  const beacon = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 8, 8),
+    new THREE.MeshBasicMaterial({ color: '#e5484d' })
+  );
+  beacon.position.set(0, targetLen * 0.34, 0);
   group.add(beacon);
+
+  loadGLBOnce(url)
+    .then((raw) => {
+      const normalized = normalizeAsset(raw, targetLen, { sinkRatio: 0.08, tintHex: '#5a363c', hideWake: true });
+      group.add(normalized);
+    })
+    .catch(() => {
+      const fb = new THREE.Mesh(
+        new THREE.BoxGeometry(14, 10, targetLen),
+        new THREE.MeshStandardMaterial({ color: '#3a2d33', metalness: 0.65, roughness: 0.4 })
+      );
+      fb.position.y = 4;
+      group.add(fb);
+    });
+
+  return group;
+}
+
+// Create real 3D AIM-120 Missile mesh
+export function createMissileModel() {
+  const group = new THREE.Group();
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 6, 6),
+    new THREE.MeshBasicMaterial({ color: '#ffae33' })
+  );
+  glow.position.z = 2.6;
+  group.add(glow);
+
+  loadGLBOnce('assets/models/missile.glb')
+    .then((raw) => {
+      const normalized = normalizeAsset(raw, 5.2);
+      group.add(normalized);
+    })
+    .catch(() => {});
 
   return group;
 }
