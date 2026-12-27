@@ -1,7 +1,7 @@
 // IRON WAKE: Carrier Command — Main Application Controller
 
 import { getOperationById, loadState, resetState, saveState } from './state.js';
-import { NavalCombatEngine } from './combat.js';
+import { NavalCombat3DEngine } from './combat3d/engine.js';
 import { renderCombatHud, renderPortView, showDebriefModal, showToast } from './ui.js';
 import { audio } from './audio.js';
 
@@ -43,7 +43,7 @@ function startOperation(opId) {
   portView.classList.add('hidden');
   combatView.classList.remove('hidden');
 
-  combatEngine = new NavalCombatEngine(
+  combatEngine = new NavalCombat3DEngine(
     combatCanvas,
     state,
     op,
