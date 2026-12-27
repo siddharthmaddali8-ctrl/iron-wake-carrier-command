@@ -7,7 +7,7 @@ import { audio } from '../audio.js';
 import { canyonCenterX, createRidgedTerrain, getTerrainHeight } from './terrain.js';
 import { createProceduralFoliage } from './foliage.js';
 import { createProceduralCity } from './city.js';
-import { createCarrierModel, createEnemyShipModel, createJetModel, createPBREnvironment } from './models.js';
+import { createCarrierModel, createEnemyShipModel, createJetModel, createMissileModel, createPBREnvironment } from './models.js';
 import { createOceanWaveSpectrum, createRayMarchedVaporCone, createVolumetricCloudSky } from './shaders.js';
 import { ParticleSystem3D } from './particles.js';
 import { NavalPostFX } from './postfx.js';
@@ -414,10 +414,13 @@ export class NavalCombat3DEngine {
   }
 
   spawnProjectile(team, kind, pos, vel, damage, targetId, ownerSlot = null) {
-    const mat = team === 'friendly'
-      ? (kind === 'missile' ? this.friendlyMissileMat : this.friendlyBulletMat)
-      : this.enemyProjMat;
-    const mesh = new THREE.Mesh(this.projGeo, mat);
+    let mesh;
+    if (kind === 'missile') {
+      mesh = createMissileModel();
+    } else {
+      const mat = team === 'friendly' ? this.friendlyBulletMat : this.enemyProjMat;
+      mesh = new THREE.Mesh(this.projGeo, mat);
+    }
     mesh.position.copy(pos);
     mesh.lookAt(pos.clone().add(vel));
     this.scene.add(mesh);
