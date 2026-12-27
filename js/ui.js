@@ -1,4 +1,4 @@
-// IRON WAKE: Carrier Command — Tactical CIC & Port Command UI Renderer
+// Iron Wake — Carrier Command UI Renderer (Unslopped)
 
 import {
   CARRIER_UPGRADES,
@@ -39,10 +39,10 @@ function pctClass(val) {
   return 'crit';
 }
 
-function barColorClass(val) {
-  if (val >= 70) return 'green';
-  if (val >= 40) return 'amber';
-  return 'red';
+function semClass(val) {
+  if (val >= 70) return 'positive';
+  if (val >= 40) return 'warning';
+  return 'negative';
 }
 
 export function renderTelemetryBar(state, combatSnap = null) {
@@ -59,32 +59,32 @@ export function renderTelemetryBar(state, combatSnap = null) {
   const ordPct = Math.round((ord / maxOrd) * 100);
 
   document.getElementById('carrier-name-label').textContent = state.carrierName;
-  document.getElementById('day-badge').textContent = `DAY ${String(state.day).padStart(2, '0')}`;
+  document.getElementById('day-badge').textContent = `Day ${state.day}`;
 
   const strip = document.getElementById('telemetry-strip');
   strip.innerHTML = `
     <div class="tele-item">
-      <span class="tele-label">FUNDS</span>
+      <span class="tele-label">Funds</span>
       <span class="tele-value funds">$${state.funds.toLocaleString()}</span>
     </div>
     <div class="tele-item">
-      <span class="tele-label">HULL</span>
+      <span class="tele-label">Hull</span>
       <span class="tele-value ${pctClass(hullPct)}">${hull}/${maxHull}</span>
     </div>
     <div class="tele-item">
-      <span class="tele-label">JP-5 FUEL</span>
+      <span class="tele-label">JP-5 fuel</span>
       <span class="tele-value ${pctClass(fuelPct)}">${fuel}/${maxFuel}</span>
     </div>
     <div class="tele-item">
-      <span class="tele-label">ORDNANCE</span>
+      <span class="tele-label">Ordnance</span>
       <span class="tele-value ${pctClass(ordPct)}">${ord}/${maxOrd}</span>
     </div>
     <div class="tele-item">
-      <span class="tele-label">CATAPULTS</span>
+      <span class="tele-label">Catapults</span>
       <span class="tele-value ${pctClass(state.catapultHealth)}">${state.catapultHealth}%</span>
     </div>
     <div class="tele-item">
-      <span class="tele-label">MORALE</span>
+      <span class="tele-label">Morale</span>
       <span class="tele-value ${pctClass(state.morale)}">${state.morale}%</span>
     </div>
   `;
@@ -105,6 +105,53 @@ export function renderPortView(state, activeTab, callbacks) {
   }
 }
 
+function buildCarrierBlueprintSvg(state, stats) {
+  const hullPct = Math.round((state.hull / stats.maxHull) * 100);
+  const catColor = state.catapultHealth >= 70 ? '#e0a136' : '#e5484d';
+  const hullStroke = hullPct >= 70 ? 'rgba(238,240,245,0.28)' : '#e5484d';
+
+  // Render parked jet silhouettes on deck (up to maxJets slots)
+  const slotPositions = [
+    [92, 34], [126, 34], [160, 34], [194, 34],
+    [92, 70], [126, 70], [160, 70], [194, 70],
+    [228, 34], [228, 70], [262, 34], [262, 70],
+    [296, 34], [296, 70]
+  ];
+
+  const jetsSvg = Array.from({ length: stats.maxJets }, (_, idx) => {
+    const pos = slotPositions[idx] || [90 + idx * 24, 52];
+    const jet = state.jets[idx];
+    if (!jet) {
+      return `<circle cx="${pos[0]}" cy="${pos[1]}" r="2.5" fill="rgba(238,240,245,0.14)" />`;
+    }
+    const ready = jet.condition >= 20;
+    const fill = ready ? '#eef0f5' : '#e5484d';
+    return `
+      <g transform="translate(${pos[0]},${pos[1]})">
+        <path d="M9 0 L-5 -6 L-2.5 0 L-5 6 Z" fill="${fill}" opacity="${ready ? '0.9' : '0.55'}" />
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <svg viewBox="0 0 420 104" fill="none" aria-label="Carrier deck readiness diagram">
+      <!-- Flight deck silhouette -->
+      <path d="M24 26 L360 22 L396 52 L360 82 L24 86 Z" fill="#151820" stroke="${hullStroke}" stroke-width="1.5" />
+      <!-- Angled landing strip -->
+      <line x1="42" y1="68" x2="328" y2="38" stroke="rgba(238,240,245,0.22)" stroke-width="1.2" stroke-dasharray="6 5" />
+      <!-- Bow catapult tracks -->
+      <line x1="278" y1="42" x2="372" y2="42" stroke="${catColor}" stroke-width="1.6" />
+      <line x1="278" y1="62" x2="372" y2="62" stroke="${catColor}" stroke-width="1.6" />
+      <!-- Island superstructure -->
+      <rect x="206" y="72" width="44" height="12" rx="2" fill="#1c202a" stroke="rgba(238,240,245,0.28)" stroke-width="1" />
+      <!-- Radar calibration indicator -->
+      <circle cx="228" cy="78" r="2.5" fill="${state.radarCalibration >= 70 ? '#4cc38a' : '#e0a136'}" />
+      <!-- Parked air wing -->
+      ${jetsSvg}
+    </svg>
+  `;
+}
+
 function renderOperationsTab(container, state, callbacks) {
   const stats = getCarrierStats(state);
   const costs = getCarrierMaintenanceCosts(state);
@@ -118,9 +165,9 @@ function renderOperationsTab(container, state, callbacks) {
     for (const e of op.enemies) {
       enemyCounts[e] = (enemyCounts[e] || 0) + 1;
     }
-    const fleetTags = Object.entries(enemyCounts)
-      .map(([id, n]) => `<span class="meta-pill">${n}x ${ENEMY_SHIP_TYPES[id].code}</span>`)
-      .join('');
+    const fleetSummary = Object.entries(enemyCounts)
+      .map(([id, n]) => `${n}x ${ENEMY_SHIP_TYPES[id].code}`)
+      .join(' · ');
 
     return `
       <div class="card">
@@ -129,21 +176,21 @@ function renderOperationsTab(container, state, callbacks) {
             <div class="card-kicker">${op.sector}</div>
             <div class="card-title">${op.name}</div>
           </div>
-          <span class="badge ${cleared ? 'badge-green' : 'badge-amber'}">
-            ${cleared ? 'CLEARED' : `THREAT ${op.difficulty}`}
+          <span class="status-label ${cleared ? 'positive' : ''}">
+            <span class="status-dot ${cleared ? 'positive' : 'accent'}"></span>
+            ${cleared ? 'Cleared' : `Threat ${op.difficulty}`}
           </span>
         </div>
         <p class="card-desc">${op.briefing}</p>
-        <div class="meta-row">
-          <span class="meta-pill">WEATHER: ${w.name} (${w.seaState})</span>
-          <span class="meta-pill">RADAR: ${Math.round(w.radarMult * 100)}%</span>
-          <span class="meta-pill">FUEL DRAW: ${Math.round(w.fuelBurnMult * 100)}%</span>
+        <div class="meta-line">
+          <span><strong>${w.name}</strong> (${w.seaState})</span>
+          <span>Radar <strong>${Math.round(w.radarMult * 100)}%</strong></span>
+          <span>Hostiles <strong>${fleetSummary}</strong></span>
         </div>
-        <div class="meta-row">${fleetTags}</div>
         <div class="card-footer">
-          <span class="badge badge-amber">BOUNTY: $${op.reward.toLocaleString()} + SALVAGE</span>
+          <span class="price-figure">$${op.reward.toLocaleString()} bounty</span>
           <button class="btn btn-primary" data-deploy="${op.id}" ${readyJets === 0 ? 'disabled' : ''}>
-            DEPLOY TASK FORCE
+            Deploy task force
           </button>
         </div>
       </div>
@@ -151,26 +198,53 @@ function renderOperationsTab(container, state, callbacks) {
   }).join('');
 
   container.innerHTML = `
-    <div class="section-header">
-      <div>
-        <h2 class="section-title">THEATER OPERATIONS</h2>
-        <p class="section-sub">Select a naval engagement. Destroy hostile fleets to earn funds for carrier upgrades and advanced aircraft.</p>
+    <div class="port-inner">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Theater operations</h2>
+          <p class="section-sub">Deploy your carrier strike group into hostile waters to earn funds and salvage</p>
+        </div>
       </div>
-    </div>
 
-    <div class="readiness-banner">
-      <div class="readiness-stats">
-        <span>AIR WING: <strong>${readyJets}/${state.jets.length} READY</strong> (${stats.maxJets} MAX)</span>
-        <span>RADAR: <strong>${stats.radarRange}m</strong></span>
-        <span>CATAPULT CYCLE: <strong>${stats.launchCycle.toFixed(2)}s</strong></span>
-        <span>BATTLES WON: <strong>${state.stats.battlesWon}</strong></span>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${fullMaintCost > 0 ? `<button class="btn btn-amber btn-sm" id="btn-quick-turnaround">FULL TURNAROUND ($${fullMaintCost})</button>` : '<span class="badge badge-green">CARRIER 100% COMBAT READY</span>'}
-      </div>
-    </div>
+      <div class="deck-overview">
+        <div class="deck-blueprint-box">
+          <div class="deck-blueprint-header">
+            <span>${state.carrierName} — Flight deck</span>
+            <span class="tabular">${readyJets} of ${stats.maxJets} slots armed</span>
+          </div>
+          <div class="deck-svg-wrap">
+            ${buildCarrierBlueprintSvg(state, stats)}
+          </div>
+        </div>
 
-    <div class="grid-2">${opsHtml}</div>
+        <div class="deck-metrics-col">
+          <div class="stat-row-4">
+            <div class="stat-cell">
+              <span class="stat-cell-label">Catapult cycle</span>
+              <span class="stat-cell-value">${stats.launchCycle.toFixed(2)}s</span>
+              <span class="stat-cell-note">Wear ${100 - state.catapultHealth}%</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-cell-label">Radar range</span>
+              <span class="stat-cell-value">${stats.radarRange}m</span>
+              <span class="stat-cell-note">Aligned ${state.radarCalibration}%</span>
+            </div>
+          </div>
+
+          <div class="deck-actions-row">
+            <span class="status-label ${fullMaintCost === 0 ? 'positive' : 'warning'}">
+              <span class="status-dot ${fullMaintCost === 0 ? 'positive' : 'warning'}"></span>
+              ${fullMaintCost === 0 ? 'Carrier combat ready' : `Turnaround needed ($${fullMaintCost.toLocaleString()})`}
+            </span>
+            ${fullMaintCost > 0
+              ? `<button class="btn btn-secondary btn-sm" id="btn-quick-turnaround">Full turnaround ($${fullMaintCost.toLocaleString()})</button>`
+              : `<span class="card-kicker tabular">${state.stats.battlesWon} wins · ${state.stats.shipsSunk} sunk</span>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">${opsHtml}</div>
+    </div>
   `;
 
   container.querySelectorAll('[data-deploy]').forEach((btn) => {
@@ -186,7 +260,7 @@ function renderOperationsTab(container, state, callbacks) {
       const res = performCarrierMaintenance(state, 'all');
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast('Carrier fully repaired, refueled, and calibrated.');
+      showToast('Carrier repaired, refueled, and calibrated');
       callbacks.onRefresh();
     });
   }
@@ -198,45 +272,54 @@ function renderHangarTab(container, state, callbacks) {
   for (const j of state.jets) totalServiceCost += getJetRepairCost(state, j);
 
   const ownedHtml = state.jets.length === 0
-    ? '<div class="card"><p class="card-desc">Hangar bay is empty! Purchase aircraft below before deploying.</p></div>'
+    ? '<div class="card"><p class="card-desc">Hangar bay is empty. Commission aircraft below before deploying.</p></div>'
     : state.jets.map((jet) => {
         const spec = JET_CATALOG[jet.typeId];
         const repairCost = getJetRepairCost(state, jet);
         const needsService = repairCost > 0 || jet.fuel < spec.maxFuel || jet.ammo < spec.maxAmmo;
         const fuelPct = Math.round((jet.fuel / spec.maxFuel) * 100);
         const ammoPct = Math.round((jet.ammo / spec.maxAmmo) * 100);
+        const condScale = (jet.condition / 100).toFixed(3);
+        const supplyScale = (Math.min(fuelPct, ammoPct) / 100).toFixed(3);
 
         return `
           <div class="card">
             <div class="card-top">
               <div>
-                <div class="card-kicker" style="color:${spec.color}">${spec.code} · ${spec.role}</div>
+                <div class="card-kicker">${spec.code} · ${spec.role}</div>
                 <div class="card-title">${jet.callsign}</div>
               </div>
-              <span class="badge ${jet.condition >= 70 ? 'badge-green' : jet.condition >= 40 ? 'badge-amber' : 'badge-red'}">
-                ${jet.condition >= 20 ? 'FLIGHT READY' : 'GROUNDED'}
+              <span class="status-label ${semClass(jet.condition)}">
+                <span class="status-dot ${semClass(jet.condition)}"></span>
+                ${jet.condition >= 20 ? 'Flight ready' : 'Grounded'}
               </span>
             </div>
 
             <div class="bar-group">
-              <div class="bar-label-row"><span>AIRFRAME INTEGRITY</span><span>${jet.condition}%</span></div>
-              <div class="bar-track"><div class="bar-fill ${barColorClass(jet.condition)}" style="width:${jet.condition}%"></div></div>
+              <div class="bar-label-row">
+                <span>Airframe integrity</span>
+                <span class="bar-num">${jet.condition}%</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill ${semClass(jet.condition)}" style="transform:scaleX(${condScale})"></div></div>
             </div>
 
             <div class="bar-group">
-              <div class="bar-label-row"><span>FUEL / ORDNANCE</span><span>${fuelPct}% · ${jet.ammo}/${spec.maxAmmo}</span></div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(fuelPct, ammoPct)}%"></div></div>
+              <div class="bar-label-row">
+                <span>Fuel &amp; ordnance</span>
+                <span class="bar-num">${fuelPct}% · ${jet.ammo}/${spec.maxAmmo}</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="transform:scaleX(${supplyScale})"></div></div>
             </div>
 
-            <div class="meta-row">
-              <span class="meta-pill">SORTIES: ${jet.sorties}</span>
-              <span class="meta-pill">KILLS: ${jet.kills}</span>
+            <div class="meta-line">
+              <span>Sorties <strong>${jet.sorties}</strong></span>
+              <span>Kills <strong>${jet.kills}</strong></span>
             </div>
 
             <div class="card-footer">
-              <button class="btn btn-sm btn-ghost btn-danger-text" data-scrap="${jet.uid}">SCRAP</button>
-              <button class="btn btn-sm ${needsService ? 'btn-amber' : 'btn-ghost'}" data-service="${jet.uid}" ${!needsService ? 'disabled' : ''}>
-                ${needsService ? `SERVICE ($${repairCost})` : 'SERVICED'}
+              <button class="btn btn-sm btn-ghost btn-danger-ghost" data-scrap="${jet.uid}">Scrap</button>
+              <button class="btn btn-sm ${needsService ? 'btn-secondary' : 'btn-ghost'}" data-service="${jet.uid}" ${!needsService ? 'disabled' : ''}>
+                ${needsService ? `Service ($${repairCost.toLocaleString()})` : 'Serviced'}
               </button>
             </div>
           </div>
@@ -245,29 +328,33 @@ function renderHangarTab(container, state, callbacks) {
 
   const shopHtml = Object.values(JET_CATALOG).map((spec) => {
     const canBuy = state.jets.length < stats.maxJets && state.funds >= spec.cost;
+    const extras = [
+      spec.stealth >= 0.3 ? `Stealth ${Math.round(spec.stealth * 100)}%` : null,
+      spec.ecmRadius > 0 ? 'ECM jammer' : null,
+      spec.tankerRadius > 0 ? 'Air refueler' : null
+    ].filter(Boolean);
+
     return `
       <div class="card">
         <div class="card-top">
           <div>
-            <div class="card-kicker" style="color:${spec.color}">${spec.code} · ${spec.role}</div>
+            <div class="card-kicker">${spec.code} · ${spec.role}</div>
             <div class="card-title">${spec.name}</div>
           </div>
-          <span class="badge badge-amber">$${spec.cost.toLocaleString()}</span>
+          <span class="price-figure">$${spec.cost.toLocaleString()}</span>
         </div>
         <p class="card-desc">${spec.description}</p>
-        <div class="meta-row">
-          <span class="meta-pill">SPD ${spec.speed}</span>
-          <span class="meta-pill">AA ${spec.antiAir}</span>
-          <span class="meta-pill">AShM ${spec.antiShip}</span>
-          <span class="meta-pill">HP ${spec.hp}</span>
-          ${spec.stealth >= 0.3 ? `<span class="meta-pill">STEALTH ${Math.round(spec.stealth * 100)}%</span>` : ''}
-          ${spec.ecmRadius > 0 ? '<span class="meta-pill">ECM JAMMER</span>' : ''}
-          ${spec.tankerRadius > 0 ? '<span class="meta-pill">AIR REFUEL</span>' : ''}
+        <div class="meta-line">
+          <span>Speed <strong>${spec.speed}</strong></span>
+          <span>AA <strong>${spec.antiAir}</strong></span>
+          <span>AShM <strong>${spec.antiShip}</strong></span>
+          <span>HP <strong>${spec.hp}</strong></span>
+          ${extras.map((t) => `<span><strong>${t}</strong></span>`).join('')}
         </div>
         <div class="card-footer">
-          <span class="card-kicker">${state.jets.length}/${stats.maxJets} HANGAR SLOTS</span>
+          <span class="card-kicker tabular">${state.jets.length}/${stats.maxJets} slots used</span>
           <button class="btn btn-primary btn-sm" data-buy-jet="${spec.id}" ${!canBuy ? 'disabled' : ''}>
-            ACQUIRE AIRCRAFT
+            Acquire
           </button>
         </div>
       </div>
@@ -275,18 +362,22 @@ function renderHangarTab(container, state, callbacks) {
   }).join('');
 
   container.innerHTML = `
-    <div class="section-header">
-      <div>
-        <h2 class="section-title">HANGAR &amp; ACTIVE AIR WING (${state.jets.length} / ${stats.maxJets})</h2>
-        <p class="section-sub">Maintain airframe integrity, rearm ordnance, or commission new carrier aircraft.</p>
+    <div class="port-inner">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Hangar &amp; air wing (${state.jets.length} of ${stats.maxJets})</h2>
+          <p class="section-sub">Inspect airframe wear, rearm squadrons, or commission new carrier aircraft</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-service-all" ${totalServiceCost === 0 ? 'disabled' : ''}>
+          ${totalServiceCost > 0 ? `Service wing ($${totalServiceCost.toLocaleString()})` : 'All jets serviced'}
+        </button>
       </div>
-      <button class="btn btn-amber btn-sm" id="btn-service-all">SERVICE ENTIRE WING ($${totalServiceCost})</button>
+
+      <div class="grid-3">${ownedHtml}</div>
+
+      <h3 class="subsection-title">Aircraft procurement</h3>
+      <div class="grid-3">${shopHtml}</div>
     </div>
-
-    <div class="grid-3">${ownedHtml}</div>
-
-    <div class="divider-title">NAVAL AIRCRAFT PROCUREMENT</div>
-    <div class="grid-3">${shopHtml}</div>
   `;
 
   const serviceAllBtn = container.querySelector('#btn-service-all');
@@ -295,7 +386,7 @@ function renderHangarTab(container, state, callbacks) {
       const res = serviceAllJets(state);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast('All aircraft serviced and rearmed.');
+      showToast('Air wing serviced and rearmed');
       callbacks.onRefresh();
     });
   }
@@ -305,7 +396,7 @@ function renderHangarTab(container, state, callbacks) {
       const res = serviceJet(state, btn.dataset.service);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast('Aircraft serviced and fueled.');
+      showToast('Aircraft serviced and fueled');
       callbacks.onRefresh();
     });
   });
@@ -315,7 +406,7 @@ function renderHangarTab(container, state, callbacks) {
       const res = scrapJet(state, btn.dataset.scrap);
       if (res.ok) {
         audio.playClick();
-        showToast(`Aircraft scrapped for $${res.refund}.`);
+        showToast(`Aircraft scrapped for $${res.refund.toLocaleString()}`);
         callbacks.onRefresh();
       }
     });
@@ -326,7 +417,7 @@ function renderHangarTab(container, state, callbacks) {
       const res = buyJet(state, btn.dataset.buyJet);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast(`Commissioned new ${JET_CATALOG[btn.dataset.buyJet].name}.`);
+      showToast(`Commissioned ${JET_CATALOG[btn.dataset.buyJet].name}`);
       callbacks.onRefresh();
     });
   });
@@ -339,42 +430,42 @@ function renderCarrierTab(container, state, callbacks) {
   const maintCards = [
     {
       id: 'hull',
-      kicker: 'DRYDOCK REPAIR',
-      title: 'Hull Integrity',
+      kicker: 'Drydock repair',
+      title: 'Hull integrity',
       val: Math.round((state.hull / stats.maxHull) * 100),
       label: `${state.hull} / ${stats.maxHull} HP`,
       cost: costs.hullCost
     },
     {
       id: 'fuel',
-      kicker: 'BUNKER LOGISTICS',
-      title: 'JP-5 Aviation & Ship Fuel',
+      kicker: 'Bunker logistics',
+      title: 'JP-5 fuel reserve',
       val: Math.round((state.fuel / stats.maxFuel) * 100),
-      label: `${state.fuel} / ${stats.maxFuel} BBL`,
+      label: `${state.fuel} / ${stats.maxFuel} bbl`,
       cost: costs.fuelCost
     },
     {
       id: 'ordnance',
-      kicker: 'MAGAZINE RESUPPLY',
-      title: 'Missiles & Ordnance',
+      kicker: 'Magazine resupply',
+      title: 'Missiles & ordnance',
       val: Math.round((state.ordnance / stats.maxOrdnance) * 100),
-      label: `${state.ordnance} / ${stats.maxOrdnance} UNITS`,
+      label: `${state.ordnance} / ${stats.maxOrdnance} units`,
       cost: costs.ordCost
     },
     {
       id: 'catapult',
-      kicker: 'FLIGHT DECK MAINTENANCE',
-      title: 'Catapult & Arrestor Gear',
+      kicker: 'Flight deck gear',
+      title: 'Catapult & arrestor wire',
       val: state.catapultHealth,
-      label: `${state.catapultHealth}% CONDITION`,
+      label: `${state.catapultHealth}% condition`,
       cost: costs.catCost
     },
     {
       id: 'radar',
-      kicker: 'CIC CALIBRATION',
-      title: 'AEGIS Phased-Array Radar',
+      kicker: 'CIC alignment',
+      title: 'AEGIS phased-array radar',
       val: state.radarCalibration,
-      label: `${state.radarCalibration}% ALIGNMENT`,
+      label: `${state.radarCalibration}% calibrated`,
       cost: costs.radarCost
     }
   ];
@@ -386,16 +477,22 @@ function renderCarrierTab(container, state, callbacks) {
           <div class="card-kicker">${m.kicker}</div>
           <div class="card-title">${m.title}</div>
         </div>
-        <span class="badge ${m.val >= 70 ? 'badge-green' : m.val >= 40 ? 'badge-amber' : 'badge-red'}">${m.val}%</span>
+        <span class="status-label ${semClass(m.val)}">
+          <span class="status-dot ${semClass(m.val)}"></span>
+          ${m.val}%
+        </span>
       </div>
       <div class="bar-group">
-        <div class="bar-label-row"><span>STATUS</span><span>${m.label}</span></div>
-        <div class="bar-track"><div class="bar-fill ${barColorClass(m.val)}" style="width:${m.val}%"></div></div>
+        <div class="bar-label-row">
+          <span>Status</span>
+          <span class="bar-num">${m.label}</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill ${semClass(m.val)}" style="transform:scaleX(${(m.val / 100).toFixed(3)})"></div></div>
       </div>
       <div class="card-footer">
-        <span class="card-kicker">${m.cost > 0 ? `COST $${m.cost}` : 'NOMINAL'}</span>
-        <button class="btn btn-sm ${m.cost > 0 ? 'btn-amber' : 'btn-ghost'}" data-maint="${m.id}" ${m.cost === 0 || state.funds < m.cost ? 'disabled' : ''}>
-          ${m.cost > 0 ? `RESTORE ($${m.cost})` : '100%'}
+        <span class="card-kicker tabular">${m.cost > 0 ? `$${m.cost.toLocaleString()}` : 'Nominal'}</span>
+        <button class="btn btn-sm ${m.cost > 0 ? 'btn-secondary' : 'btn-ghost'}" data-maint="${m.id}" ${m.cost === 0 || state.funds < m.cost ? 'disabled' : ''}>
+          ${m.cost > 0 ? 'Restore' : '100%'}
         </button>
       </div>
     </div>
@@ -409,20 +506,20 @@ function renderCarrierTab(container, state, callbacks) {
       <div class="card">
         <div class="card-top">
           <div>
-            <div class="card-kicker">${u.short} · MK ${lvl}</div>
+            <div class="card-kicker">Mk ${lvl} of ${u.maxLevel}</div>
             <div class="card-title">${u.name}</div>
           </div>
           <div class="level-pips">${pips}</div>
         </div>
         <p class="card-desc">${u.description}</p>
-        <div class="meta-row">
-          <span class="meta-pill">CURRENT: ${u.effectText(lvl)}</span>
-          ${cost !== null ? `<span class="meta-pill" style="color:var(--accent-cyan)">NEXT: ${u.effectText(lvl + 1)}</span>` : ''}
+        <div class="meta-line">
+          <span>Current <strong>${u.effectText(lvl)}</strong></span>
+          ${cost !== null ? `<span>Next <strong>${u.effectText(lvl + 1)}</strong></span>` : ''}
         </div>
         <div class="card-footer">
-          <span class="card-kicker">${cost !== null ? `UPGRADE COST` : 'MAX TECH LEVEL'}</span>
+          <span class="price-figure">${cost !== null ? `$${cost.toLocaleString()}` : 'Max level'}</span>
           <button class="btn btn-primary btn-sm" data-upgrade="${u.id}" ${cost === null || state.funds < cost ? 'disabled' : ''}>
-            ${cost !== null ? `UPGRADE ($${cost.toLocaleString()})` : 'MAXED'}
+            ${cost !== null ? 'Upgrade' : 'Maxed'}
           </button>
         </div>
       </div>
@@ -430,17 +527,19 @@ function renderCarrierTab(container, state, callbacks) {
   }).join('');
 
   container.innerHTML = `
-    <div class="section-header">
-      <div>
-        <h2 class="section-title">CARRIER SYSTEMS &amp; SHIPYARD</h2>
-        <p class="section-sub">Keep catapults, radar, fuel, and hull combat-ready. Invest battle earnings into permanent naval refits.</p>
+    <div class="port-inner">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Carrier &amp; maintenance</h2>
+          <p class="section-sub">Maintain catapults, radar, fuel, and hull integrity, or install permanent shipyard refits</p>
+        </div>
       </div>
+
+      <div class="grid-3">${maintHtml}</div>
+
+      <h3 class="subsection-title">Shipyard refits</h3>
+      <div class="grid-2">${upgradesHtml}</div>
     </div>
-
-    <div class="grid-3">${maintHtml}</div>
-
-    <div class="divider-title">NAVAL SHIPYARD REFITS &amp; UPGRADES</div>
-    <div class="grid-2">${upgradesHtml}</div>
   `;
 
   container.querySelectorAll('[data-maint]').forEach((btn) => {
@@ -448,7 +547,7 @@ function renderCarrierTab(container, state, callbacks) {
       const res = performCarrierMaintenance(state, btn.dataset.maint);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast('Carrier system restored to 100%.');
+      showToast('System restored to 100%');
       callbacks.onRefresh();
     });
   });
@@ -458,7 +557,7 @@ function renderCarrierTab(container, state, callbacks) {
       const res = buyUpgrade(state, btn.dataset.upgrade);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast(`Installed ${CARRIER_UPGRADES[btn.dataset.upgrade].name} Mk ${state.upgrades[btn.dataset.upgrade]}.`);
+      showToast(`Installed ${CARRIER_UPGRADES[btn.dataset.upgrade].name} Mk ${state.upgrades[btn.dataset.upgrade]}`);
       callbacks.onRefresh();
     });
   });
@@ -480,9 +579,9 @@ function renderCrewTab(container, state, callbacks) {
         </div>
         <p class="card-desc">${d.description}</p>
         <div class="card-footer">
-          <span class="card-kicker">RANK ${lvl} / ${d.maxLevel}</span>
+          <span class="price-figure">${cost !== null ? `$${cost.toLocaleString()}` : 'Elite rank'}</span>
           <button class="btn btn-primary btn-sm" data-crew="${d.id}" ${cost === null || state.funds < cost ? 'disabled' : ''}>
-            ${cost !== null ? `TRAIN / EXPAND ($${cost.toLocaleString()})` : 'ELITE RANK'}
+            ${cost !== null ? 'Train department' : 'Max rank'}
           </button>
         </div>
       </div>
@@ -490,33 +589,45 @@ function renderCrewTab(container, state, callbacks) {
   }).join('');
 
   container.innerHTML = `
-    <div class="section-header">
-      <div>
-        <h2 class="section-title">CREW &amp; FLEET LOGISTICS</h2>
-        <p class="section-sub">Well-rested, high-morale departments launch jets faster, repair cheaper, and shoot straighter.</p>
+    <div class="port-inner">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Crew &amp; logistics</h2>
+          <p class="section-sub">High-morale, rested departments cycle catapults faster, repair cheaper, and improve gunnery</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-crew-rest" ${state.funds < 120 ? 'disabled' : ''}>
+          Port liberty ($120 · +18 morale, -38 fatigue)
+        </button>
       </div>
-    </div>
 
-    <div class="readiness-banner">
-      <div class="readiness-stats">
-        <span>CREW MORALE: <strong>${state.morale}%</strong></span>
-        <span>CREW FATIGUE: <strong>${state.fatigue}%</strong></span>
-        <span>SHIPS SUNK: <strong>${state.stats.shipsSunk}</strong></span>
-        <span>TOTAL EARNED: <strong>$${state.stats.totalEarned.toLocaleString()}</strong></span>
+      <div class="stat-row-4" style="grid-template-columns:repeat(4,1fr);margin-bottom:24px;">
+        <div class="stat-cell">
+          <span class="stat-cell-label">Crew morale</span>
+          <span class="stat-cell-value">${state.morale}%</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-label">Crew fatigue</span>
+          <span class="stat-cell-value">${state.fatigue}%</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-label">Hostile ships sunk</span>
+          <span class="stat-cell-value">${state.stats.shipsSunk}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell-label">Lifetime earnings</span>
+          <span class="stat-cell-value">$${state.stats.totalEarned.toLocaleString()}</span>
+        </div>
       </div>
-      <button class="btn btn-amber btn-sm" id="btn-crew-rest" ${state.funds < 120 ? 'disabled' : ''}>
-        PORT LIBERTY &amp; R&amp;R ($120 · +18 MORALE, -38 FATIGUE)
-      </button>
-    </div>
 
-    <div class="grid-2">${deptsHtml}</div>
+      <div class="grid-2">${deptsHtml}</div>
+    </div>
   `;
 
   container.querySelector('#btn-crew-rest').addEventListener('click', () => {
     const res = performCarrierMaintenance(state, 'rest');
     if (!res.ok) return showToast(res.reason, true);
     audio.playClick();
-    showToast('Crew rested in port. Morale restored.');
+    showToast('Crew rested in port');
     callbacks.onRefresh();
   });
 
@@ -525,7 +636,7 @@ function renderCrewTab(container, state, callbacks) {
       const res = upgradeCrew(state, btn.dataset.crew);
       if (!res.ok) return showToast(res.reason, true);
       audio.playClick();
-      showToast(`${CREW_DEPARTMENTS[btn.dataset.crew].name} promoted to Rank ${state.crew[btn.dataset.crew]}.`);
+      showToast(`${CREW_DEPARTMENTS[btn.dataset.crew].name} promoted to Rank ${state.crew[btn.dataset.crew]}`);
       callbacks.onRefresh();
     });
   });
@@ -537,15 +648,15 @@ export function renderCombatHud(state, snap, engine) {
   renderTelemetryBar(state, snap);
 
   document.getElementById('hud-op-info').innerHTML = `
-    <strong>${engine.operation.name.toUpperCase()}</strong>
-    <span style="color:var(--accent-cyan)">${snap.weather.name.toUpperCase()} (${snap.weather.seaState})</span>
-    <span>HELM ${snap.speed} KT</span>
+    <span>${engine.operation.name}</span>
+    <span class="hud-muted">${snap.weather.name} (${snap.weather.seaState})</span>
+    <span class="hud-muted">${snap.speed} kt</span>
   `;
 
   document.getElementById('hud-hostiles').innerHTML = `
-    <span style="color:var(--accent-red)">HOSTILE SHIPS: <strong>${snap.enemiesLeft}</strong></span>
-    <span style="color:var(--accent-amber)">BANDITS: <strong>${snap.enemyJetsLeft}</strong></span>
-    <span style="color:var(--accent-green)">+$${snap.bountyEarned}</span>
+    <span><span class="status-dot negative" style="margin-right:6px;"></span>Ships ${snap.enemiesLeft}</span>
+    <span class="hud-muted">Bandits ${snap.enemyJetsLeft}</span>
+    <span class="hud-accent">+$${snap.bountyEarned.toLocaleString()}</span>
   `;
 
   const salvoBtn = document.getElementById('btn-salvo');
@@ -555,53 +666,56 @@ export function renderCombatHud(state, snap, engine) {
 
   salvoBtn.disabled = snap.salvoCooldown > 0 || snap.ordnance < engine.stats.salvoCount;
   document.getElementById('meta-salvo').textContent = snap.salvoCooldown > 0
-    ? `RELOADING ${snap.salvoCooldown.toFixed(1)}s`
-    : `[SPACE] READY (${engine.stats.salvoCount} ORD)`;
+    ? `Reloading ${snap.salvoCooldown.toFixed(1)}s`
+    : `Ready · ${engine.stats.salvoCount} ord`;
 
   ecmBtn.disabled = snap.ecmCooldown > 0;
   document.getElementById('meta-ecm').textContent = snap.ecmCooldown > 0
-    ? `COOLDOWN ${snap.ecmCooldown.toFixed(1)}s`
-    : '[E] READY';
+    ? `Cooldown ${snap.ecmCooldown.toFixed(1)}s`
+    : 'Ready';
 
   dcuBtn.disabled = snap.dcuCooldown > 0 || snap.hp >= snap.maxHp;
   document.getElementById('meta-dcu').textContent = snap.dcuCooldown > 0
-    ? `COOLDOWN ${snap.dcuCooldown.toFixed(1)}s`
-    : `[F] +${engine.stats.dcuHealAmount} HP`;
+    ? `Cooldown ${snap.dcuCooldown.toFixed(1)}s`
+    : `+${engine.stats.dcuHealAmount} HP`;
 
   const hasReadyJet = snap.deckJets.some((j) => j.state === 'DECK');
   launchBtn.disabled = snap.catapultCooldown > 0 || !hasReadyJet;
   document.getElementById('meta-catapult').textContent = snap.catapultCooldown > 0
-    ? `CATAPULT ${snap.catapultCooldown.toFixed(1)}s`
-    : hasReadyJet ? '[L] CATAPULT READY' : 'NO JETS ON DECK';
+    ? `Cycling ${snap.catapultCooldown.toFixed(1)}s`
+    : hasReadyJet ? 'Catapult ready' : 'No jets on deck';
 
   document.getElementById('deck-catapult-status').textContent = snap.catapultCooldown > 0
-    ? `CATAPULT CYCLING (${snap.catapultCooldown.toFixed(1)}s)`
-    : 'CATAPULTS READY FOR LAUNCH';
+    ? `Catapult cycling (${snap.catapultCooldown.toFixed(1)}s)`
+    : 'Catapults ready';
 
   const slotsEl = document.getElementById('combat-deck-slots');
   slotsEl.innerHTML = snap.deckJets.map((j, idx) => {
     const statusLabel =
-      j.state === 'DECK' ? 'CLICK TO LAUNCH' :
-      j.state === 'AIRBORNE' ? 'AIRBORNE · CLICK RTB' :
-      j.state === 'RTB' ? 'RETURNING TO DECK' :
-      j.state === 'SERVICING' ? `REARMING ${Math.round(j.serviceProgress * 100)}%` :
-      j.state === 'DAMAGED' ? 'GROUNDED' : 'LOST';
+      j.state === 'DECK' ? 'Ready to launch' :
+      j.state === 'AIRBORNE' ? 'Airborne · click RTB' :
+      j.state === 'RTB' ? 'Returning to deck' :
+      j.state === 'SERVICING' ? `Rearming ${Math.round(j.serviceProgress * 100)}%` :
+      j.state === 'DAMAGED' ? 'Grounded' : 'Lost';
 
-    const statusColor =
-      j.state === 'DECK' ? 'var(--accent-green)' :
-      j.state === 'AIRBORNE' ? 'var(--accent-cyan)' :
-      j.state === 'RTB' || j.state === 'SERVICING' ? 'var(--accent-amber)' : 'var(--accent-red)';
+    const dotClass =
+      j.state === 'DECK' ? 'positive' :
+      j.state === 'AIRBORNE' ? 'accent' :
+      j.state === 'RTB' || j.state === 'SERVICING' ? 'warning' : 'negative';
 
     const disabled = j.state === 'DESTROYED' || j.state === 'DAMAGED' || j.state === 'SERVICING' || j.state === 'RTB';
 
     return `
       <button class="deck-slot ${j.state.toLowerCase()}" data-slot-uid="${j.uid}" ${disabled ? 'disabled' : ''}>
         <div class="slot-head">
-          <span>[${idx + 1}] ${j.callsign}</span>
-          <span style="color:${j.color}">${j.code}</span>
+          <span class="slot-head-left"><kbd>${idx + 1}</kbd> ${j.callsign}</span>
+          <span class="slot-code">${j.code}</span>
         </div>
-        <div class="slot-sub">FUEL ${j.fuelPct}% · AMMO ${j.ammo}/${j.maxAmmo}</div>
-        <div class="slot-status" style="color:${statusColor}">${statusLabel}</div>
+        <div class="slot-sub">Fuel ${j.fuelPct}% · Ammo ${j.ammo}/${j.maxAmmo}</div>
+        <div class="slot-status">
+          <span class="status-dot ${dotClass}"></span>
+          ${statusLabel}
+        </div>
       </button>
     `;
   }).join('');
@@ -617,51 +731,54 @@ export function showDebriefModal(debrief, onClose) {
   const modal = document.getElementById('debrief-modal');
   const card = document.getElementById('debrief-card');
   const titleMap = {
-    victory: 'OPERATION VICTORY',
-    defeat: 'CARRIER DISABLED — EMERGENCY TOW',
-    retreat: 'TASK FORCE DISENGAGED'
+    victory: 'Operation complete',
+    defeat: 'Carrier disabled',
+    retreat: 'Task force disengaged'
   };
-  const badgeClass = debrief.outcome === 'victory' ? 'badge-green' : debrief.outcome === 'retreat' ? 'badge-amber' : 'badge-red';
+  const dotClass = debrief.outcome === 'victory' ? 'positive' : debrief.outcome === 'retreat' ? 'warning' : 'negative';
 
   card.innerHTML = `
     <div class="card-top">
       <div>
         <div class="card-kicker">${debrief.sector}</div>
-        <div class="section-title">${debrief.operationName}</div>
+        <div class="section-title" style="font-size:20px;margin-top:2px;">${debrief.operationName}</div>
       </div>
-      <span class="badge ${badgeClass}">${titleMap[debrief.outcome]}</span>
+      <span class="status-label ${dotClass}">
+        <span class="status-dot ${dotClass}"></span>
+        ${titleMap[debrief.outcome]}
+      </span>
     </div>
 
     <div class="debrief-grid">
       <div class="debrief-stat">
-        <div class="lbl">TOTAL EARNED</div>
-        <div class="val" style="color:var(--accent-amber)">+$${debrief.totalEarned.toLocaleString()}</div>
+        <div class="lbl">Total earned</div>
+        <div class="val" style="color:var(--accent)">+$${debrief.totalEarned.toLocaleString()}</div>
       </div>
       <div class="debrief-stat">
-        <div class="lbl">HOSTILE SHIPS SUNK</div>
+        <div class="lbl">Hostile ships sunk</div>
         <div class="val">${debrief.shipsSunk}</div>
       </div>
       <div class="debrief-stat">
-        <div class="lbl">AIRCRAFT LOST</div>
-        <div class="val" style="color:${debrief.jetsLost > 0 ? 'var(--accent-red)' : 'var(--accent-green)'}">${debrief.jetsLost}</div>
+        <div class="lbl">Aircraft lost</div>
+        <div class="val">${debrief.jetsLost}</div>
       </div>
       <div class="debrief-stat">
-        <div class="lbl">FUEL / ORDNANCE USED</div>
+        <div class="lbl">Fuel / ordnance used</div>
         <div class="val">${debrief.fuelSpent} / ${debrief.ordnanceSpent}</div>
       </div>
       <div class="debrief-stat">
-        <div class="lbl">CATAPULT WEAR</div>
+        <div class="lbl">Catapult wear</div>
         <div class="val">-${debrief.catWear}%</div>
       </div>
       <div class="debrief-stat">
-        <div class="lbl">RADAR DRIFT</div>
+        <div class="lbl">Radar drift</div>
         <div class="val">-${debrief.radarWear}%</div>
       </div>
     </div>
 
     <div class="card-footer">
-      <span class="card-kicker">SERVICE YOUR AIR WING &amp; CARRIER BEFORE NEXT SORTIE</span>
-      <button class="btn btn-primary" id="btn-debrief-close">RETURN TO PORT</button>
+      <span class="card-kicker">Service air wing and carrier before next sortie</span>
+      <button class="btn btn-primary" id="btn-debrief-close">Return to port</button>
     </div>
   `;
 
