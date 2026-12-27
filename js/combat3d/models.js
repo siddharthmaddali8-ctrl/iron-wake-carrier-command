@@ -334,7 +334,7 @@ export function createCarrierModel() {
   loadGLBOnce('assets/models/carrier.glb')
     .then((raw) => {
       const normalized = normalizeAsset(raw, 230, {
-        zUp: true,
+        zUp: false,
         sinkRatio: 0.14,
         hideWake: true,
         brightenNaval: true
