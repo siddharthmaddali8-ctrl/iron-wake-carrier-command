@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRON WAKE — Carrier Command</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- TOP TELEMETRY BAR -->
+    <header class="topbar">
+      <div class="brand-block">
+        <svg class="brand-icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <path d="M3 16L8 11H21L25 14L22 18H6L3 16Z" stroke="#38bdf8" stroke-width="1.8" fill="#0c2438"/>
+          <path d="M9 11V8H14V11" stroke="#e8a838" stroke-width="1.6"/>
+          <line x1="6" y1="14.5" x2="21" y2="14.5" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2"/>
+        </svg>
+        <div>
+          <div class="brand-title">IRON WAKE</div>
+          <div class="brand-sub" id="carrier-name-label">CVN-41 RESOLUTE</div>
+        </div>
+      </div>
+
+      <div class="telemetry-strip" id="telemetry-strip">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" id="btn-mute" title="Toggle Audio">AUDIO: ON</button>
+        <button class="btn btn-ghost btn-sm btn-danger-text" id="btn-reset" title="Reset Campaign">RESET</button>
+      </div>
+    </header>
+
+    <!-- PORT COMMAND VIEW -->
+    <main id="port-view" class="port-view">
+      <nav class="port-nav" role="tablist">
+        <button class="nav-tab active" data-tab="operations">OPERATIONS</button>
+        <button class="nav-tab" data-tab="hangar">HANGAR &amp; AIR WING</button>
+        <button class="nav-tab" data-tab="carrier">CARRIER &amp; MAINTENANCE</button>
+        <button class="nav-tab" data-tab="crew">CREW &amp; LOGISTICS</button>
+        <div class="nav-spacer"></div>
+        <div class="day-badge" id="day-badge">DAY 01</div>
+      </nav>
+
+      <section id="port-content" class="port-content">
+        <!-- Rendered by ui.js -->
+      </section>
+    </main>
+
+    <!-- LIVE NAVAL COMBAT VIEW -->
+    <main id="combat-view" class="combat-view hidden">
+      <canvas id="combat-canvas"></canvas>
+
+      <div class="combat-hud-top">
+        <div class="hud-chip" id="hud-op-info"></div>
+        <div class="hud-chip hud-controls-hint">
+          <span>WASD / CLICK WATER: HELM</span>
+          <span>CLICK SHIP: LOCK TARGET</span>
+          <span>1–9 / L: LAUNCH JET</span>
+          <span>SPACE: SALVO</span>
+        </div>
+        <div class="hud-top-right">
+          <div class="hud-chip" id="hud-hostiles"></div>
+          <button class="btn btn-danger btn-sm" id="btn-retreat">RETREAT TO PORT</button>
+        </div>
+      </div>
+
+      <aside class="combat-hud-right">
+        <div class="hud-panel-title">CARRIER SYSTEMS</div>
+        <button class="ability-btn" id="btn-salvo">
+          <span class="ability-name">MISSILE SALVO</span>
+          <span class="ability-meta" id="meta-salvo">[SPACE] READY</span>
+        </button>
+        <button class="ability-btn" id="btn-ecm">
+          <span class="ability-name">ECM JAMMING</span>
+          <span class="ability-meta" id="meta-ecm">[E] READY</span>
+        </button>
+        <button class="ability-btn" id="btn-dcu">
+          <span class="ability-name">DAMAGE CONTROL</span>
+          <span class="ability-meta" id="meta-dcu">[F] READY</span>
+        </button>
+        <div class="hud-divider"></div>
+        <button class="ability-btn ability-secondary" id="btn-launch-next">
+          <span class="ability-name">LAUNCH NEXT JET</span>
+          <span class="ability-meta" id="meta-catapult">[L] CATAPULT READY</span>
+        </button>
+        <button class="ability-btn ability-secondary" id="btn-all-rtb">
+          <span class="ability-name">RECALL ALL WINGS</span>
+          <span class="ability-meta">[R] ORDER RTB</span>
+        </button>
+      </aside>
+
+      <footer class="combat-deck-bar">
+        <div class="deck-bar-header">
+          <span class="deck-bar-title">FLIGHT DECK &amp; AIR WING</span>
+          <span class="deck-bar-sub" id="deck-catapult-status">CATAPULT READY</span>
+        </div>
+        <div class="deck-slots" id="combat-deck-slots">
+          <!-- Populated dynamically -->
+        </div>
+      </footer>
+    </main>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- AFTER-ACTION DEBRIEF MODAL -->
+    <div id="debrief-modal" class="modal-backdrop hidden">
+      <div class="modal-card" id="debrief-card"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
