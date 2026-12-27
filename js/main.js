@@ -26,7 +26,9 @@ function refreshPort() {
 function setActiveTab(tabId) {
   activeTab = tabId;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId);
+    const isActive = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
   });
   refreshPort();
 }
@@ -34,7 +36,7 @@ function setActiveTab(tabId) {
 function startOperation(opId) {
   const op = getOperationById(opId);
   if (state.jets.filter((j) => j.condition >= 20).length === 0) {
-    showToast('No flight-ready aircraft in hangar! Service or buy jets first.', true);
+    showToast('No flight-ready aircraft in hangar', true);
     return;
   }
 
@@ -96,7 +98,7 @@ document.querySelectorAll('.nav-tab').forEach((btn) => {
 
 document.getElementById('btn-mute').addEventListener('click', (e) => {
   const muted = audio.toggleMute();
-  e.currentTarget.textContent = muted ? 'AUDIO: OFF' : 'AUDIO: ON';
+  e.currentTarget.textContent = muted ? 'Audio off' : 'Audio on';
 });
 
 document.getElementById('btn-reset').addEventListener('click', () => {
@@ -107,7 +109,7 @@ document.getElementById('btn-reset').addEventListener('click', () => {
     portView.classList.remove('hidden');
   }
   state = resetState();
-  showToast('Campaign reset to Day 01.');
+  showToast('Campaign reset to Day 1');
   setActiveTab('operations');
 });
 
