@@ -1,8 +1,7 @@
-// Iron Wake 3D — Ridged Multifractal Canyon Terrain Generator
+// Iron Wake 3D — Colorful Ridged Multifractal Canyon Terrain with Procedural Rock Strata PBR
 
 import * as THREE from 'three';
 
-// Deterministic hash & 2D value noise
 function hash2(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
   return s - Math.floor(s);
@@ -24,7 +23,7 @@ function noise2D(x, z) {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
 
-// Ridged multifractal noise (sharp canyon peaks & dramatic ridges)
+// Ridged multifractal noise (sharp dramatic canyon ridges & peaks)
 export function ridgedFBM(x, z, octaves = 5) {
   let sum = 0;
   let amp = 0.55;
@@ -43,23 +42,19 @@ export function ridgedFBM(x, z, octaves = 5) {
   return sum;
 }
 
-// Winding sea canyon centerline x(z) so the player can weave through cliffs
 export function canyonCenterX(z) {
   return Math.sin(z * 0.0022) * 260 + Math.cos(z * 0.0011) * 140;
 }
 
-// World height query (y = 0 is sea level)
 export function getTerrainHeight(x, z) {
-  // Keep open ocean bay near the carrier spawn (z > 420) and enemy fleet bay (z < -720)
   const centerX = canyonCenterX(z);
   const distFromChannel = Math.abs(x - centerX);
 
-  // Channel width widens into open sea at carrier end and enemy bay end
   const southOpen = Math.max(0, (z - 340) / 360);
   const northOpen = Math.max(0, (-760 - z) / 380);
   const channelHalfWidth = 175 + southOpen * 520 + northOpen * 460;
 
-  // Flat harbor shelf on the east side near z in [-140, 260] for the procedural city
+  // Flat harbor shelf on the east side for the procedural city
   const cityDist = Math.hypot((x - (centerX + 340)) * 0.9, (z - 60) * 0.65);
   if (cityDist < 190) {
     const t = Math.max(0, Math.min(1, (cityDist - 125) / 65));
@@ -67,19 +62,51 @@ export function getTerrainHeight(x, z) {
     return shelf;
   }
 
-  // Smooth canyon wall rise outside channel
   const wallFactor = Math.max(0, Math.min(1, (distFromChannel - channelHalfWidth) / 260));
   const smoothWall = wallFactor * wallFactor * (3 - 2 * wallFactor);
 
   if (smoothWall <= 0.001) {
-    return -18; // Deep seabed
+    return -18;
   }
 
   const ridge = ridgedFBM(x * 0.0022, z * 0.0022, 5);
   const detail = ridgedFBM(x * 0.009 + 13.7, z * 0.009 - 4.2, 3) * 18;
-  const peakHeight = (ridge * 225 + detail) * smoothWall - (1 - smoothWall) * 16;
+  return (ridge * 225 + detail) * smoothWall - (1 - smoothWall) * 16;
+}
 
-  return peakHeight;
+// Procedural rock strata & micro-detail canvas texture
+function createRockStrataTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#d4d4d4';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Sedimentary cliff strata bands
+  for (let y = 0; y < 512; y += 6) {
+    const shade = 182 + Math.floor(Math.sin(y * 0.14) * 28 + Math.cos(y * 0.05) * 18);
+    ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 10})`;
+    ctx.fillRect(0, y, 512, 6);
+  }
+
+  // Craggy rock fracture grain
+  for (let i = 0; i < 900; i++) {
+    const x = (i * 97) % 512;
+    const y = (i * 193) % 512;
+    const w = 6 + (i % 24);
+    const h = 3 + (i % 9);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(60,55,48,0.16)' : 'rgba(255,248,236,0.12)';
+    ctx.fillRect(x, y, w, h);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createRidgedTerrain() {
@@ -89,41 +116,56 @@ export function createRidgedTerrain() {
   geo.rotateX(-Math.PI / 2);
 
   const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
+  }
+  geo.computeVertexNormals();
+
+  // Biome-rich slope & elevation coloring (coastal sand, emerald meadows, warm terracotta/sandstone cliffs, alpine snow)
+  const norm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const cSand = new THREE.Color('#4a463d');
-  const cRock = new THREE.Color('#2d3138');
-  const cMoss = new THREE.Color('#273b2c');
-  const cPeak = new THREE.Color('#6f747e');
+
+  const cShore = new THREE.Color('#b09a78');   // Warm sunlit coastal sand/limestone
+  const cForest = new THREE.Color('#3e6e3e');  // Lush emerald coastal pine slope
+  const cMeadow = new THREE.Color('#5a8048');  // Sunlit highland grass
+  const cCliff = new THREE.Color('#8a6b52');   // Warm ochre/sandstone canyon wall
+  const cGranite = new THREE.Color('#6b737e'); // High alpine granite
+  const cSnow = new THREE.Color('#dce5ee');    // Sunlit ridge snow caps
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
+    const y = pos.getY(i);
     const z = pos.getZ(i);
-    const y = getTerrainHeight(x, z);
-    pos.setY(i, y);
+    const slope = 1.0 - Math.max(0, norm.getY(i)); // 0 = flat, 1 = vertical cliff
+    const nVar = noise2D(x * 0.015, z * 0.015);
 
-    if (y < 3) {
-      tmp.copy(cSand);
-    } else if (y < 42) {
-      tmp.copy(cRock).lerp(cMoss, Math.min(1, (y - 3) / 36) * 0.72);
-    } else if (y < 120) {
-      tmp.copy(cMoss).lerp(cRock, Math.min(1, (y - 42) / 65));
+    if (y < 5.5) {
+      tmp.copy(cShore);
+    } else if (y < 78) {
+      tmp.copy(cForest).lerp(cMeadow, nVar * 0.65);
+      // Steep slopes expose warm sandstone/terracotta cliff rock
+      tmp.lerp(cCliff, Math.min(1, slope * 2.2));
+    } else if (y < 142) {
+      tmp.copy(cCliff).lerp(cGranite, Math.min(1, (y - 78) / 58));
+      if (slope < 0.32) tmp.lerp(cForest, (0.32 - slope) * 1.4);
     } else {
-      tmp.copy(cRock).lerp(cPeak, Math.min(1, (y - 120) / 85));
+      tmp.copy(cGranite).lerp(cSnow, Math.min(1, (y - 142) / 52));
     }
+
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
   }
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
 
+  const rockTex = createRockStrataTexture();
   const mat = new THREE.MeshStandardMaterial({
+    map: rockTex,
     vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.06,
-    flatShading: false
+    roughness: 0.86,
+    metalness: 0.04
   });
 
   const mesh = new THREE.Mesh(geo, mat);
