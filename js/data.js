@@ -1,0 +1,481 @@
+// IRON WAKE: Carrier Command — Game Data & Balance Catalog
+
+export const WEATHER_TYPES = {
+  calm: {
+    id: 'calm',
+    name: 'Calm Seas',
+    seaState: 'SS-1',
+    radarMult: 1.0,
+    launchDelayMult: 1.0,
+    fuelBurnMult: 1.0,
+    accuracyMult: 1.0,
+    windSpeed: 6,
+    visibility: 1.0,
+    rainIntensity: 0,
+    fogAlpha: 0,
+    description: 'Clear horizon, nominal catapult operations and full radar sweep.'
+  },
+  overcast: {
+    id: 'overcast',
+    name: 'Heavy Swell',
+    seaState: 'SS-3',
+    radarMult: 0.92,
+    launchDelayMult: 1.12,
+    fuelBurnMult: 1.08,
+    accuracyMult: 0.96,
+    windSpeed: 18,
+    visibility: 0.9,
+    rainIntensity: 0.12,
+    fogAlpha: 0.05,
+    description: 'Moderate pitching deck slows catapult cycle slightly.'
+  },
+  fog: {
+    id: 'fog',
+    name: 'Sea Fog',
+    seaState: 'SS-2',
+    radarMult: 0.72,
+    launchDelayMult: 1.15,
+    fuelBurnMult: 1.04,
+    accuracyMult: 0.9,
+    windSpeed: 10,
+    visibility: 0.65,
+    rainIntensity: 0,
+    fogAlpha: 0.28,
+    description: 'Dense marine layer degrades optical targeting and radar range.'
+  },
+  squall: {
+    id: 'squall',
+    name: 'Tropical Squall',
+    seaState: 'SS-5',
+    radarMult: 0.78,
+    launchDelayMult: 1.32,
+    fuelBurnMult: 1.22,
+    accuracyMult: 0.88,
+    windSpeed: 34,
+    visibility: 0.75,
+    rainIntensity: 0.65,
+    fogAlpha: 0.14,
+    description: 'Driving rain and crosswinds increase jet fuel burn and deck turnaround.'
+  },
+  gale: {
+    id: 'gale',
+    name: 'North Sea Gale',
+    seaState: 'SS-7',
+    radarMult: 0.66,
+    launchDelayMult: 1.5,
+    fuelBurnMult: 1.35,
+    accuracyMult: 0.82,
+    windSpeed: 48,
+    visibility: 0.6,
+    rainIntensity: 0.95,
+    fogAlpha: 0.22,
+    description: 'Severe pitching flight deck. High catapult wear and heavy aviation fuel draw.'
+  }
+};
+
+export const JET_CATALOG = {
+  hornet: {
+    id: 'hornet',
+    code: 'F/A-18E',
+    name: 'Super Hornet',
+    role: 'Multirole Fighter',
+    cost: 450,
+    hp: 95,
+    speed: 175,
+    damage: 18,
+    antiAir: 16,
+    antiShip: 18,
+    range: 185,
+    fireRate: 1.1,
+    maxFuel: 100,
+    maxAmmo: 10,
+    fuelBurn: 2.8,
+    stealth: 0.1,
+    ecmRadius: 0,
+    color: '#38bdf8',
+    accent: '#e0f2fe',
+    description: 'Reliable fleet backbone. Balanced dogfighter and anti-surface strike aircraft.'
+  },
+  tomcat: {
+    id: 'tomcat',
+    code: 'F-14D',
+    name: 'Super Tomcat',
+    role: 'Fleet Interceptor',
+    cost: 780,
+    hp: 115,
+    speed: 225,
+    damage: 22,
+    antiAir: 32,
+    antiShip: 14,
+    range: 230,
+    fireRate: 0.9,
+    maxFuel: 115,
+    maxAmmo: 12,
+    fuelBurn: 3.4,
+    stealth: 0.05,
+    ecmRadius: 0,
+    color: '#60a5fa',
+    accent: '#dbeafe',
+    description: 'High-speed variable-sweep interceptor. Shreds incoming enemy air wings and missiles.'
+  },
+  intruder: {
+    id: 'intruder',
+    code: 'A-6E',
+    name: 'Intruder',
+    role: 'Anti-Ship Bomber',
+    cost: 920,
+    hp: 140,
+    speed: 145,
+    damage: 42,
+    antiAir: 6,
+    antiShip: 46,
+    range: 170,
+    fireRate: 1.85,
+    maxFuel: 130,
+    maxAmmo: 8,
+    fuelBurn: 2.9,
+    stealth: 0.05,
+    ecmRadius: 0,
+    color: '#f59e0b',
+    accent: '#fef3c7',
+    description: 'Heavy all-weather strike bomber carrying Harpoon anti-ship ordnance.'
+  },
+  growler: {
+    id: 'growler',
+    code: 'EA-18G',
+    name: 'Growler',
+    role: 'Electronic Warfare',
+    cost: 1250,
+    hp: 110,
+    speed: 170,
+    damage: 14,
+    antiAir: 14,
+    antiShip: 14,
+    range: 210,
+    fireRate: 1.4,
+    maxFuel: 120,
+    maxAmmo: 8,
+    fuelBurn: 2.7,
+    stealth: 0.25,
+    ecmRadius: 195,
+    color: '#a78bfa',
+    accent: '#ede9fe',
+    description: 'Projects a jamming bubble that slashes enemy AA accuracy and suppresses radar locks.'
+  },
+  lightning: {
+    id: 'lightning',
+    code: 'F-35C',
+    name: 'Lightning II',
+    role: 'Stealth Strike',
+    cost: 2100,
+    hp: 135,
+    speed: 205,
+    damage: 36,
+    antiAir: 28,
+    antiShip: 38,
+    range: 245,
+    fireRate: 1.0,
+    maxFuel: 135,
+    maxAmmo: 12,
+    fuelBurn: 2.6,
+    stealth: 0.62,
+    ecmRadius: 0,
+    color: '#2dd4bf',
+    accent: '#ccfbf1',
+    description: 'Low-observable 5th-gen carrier fighter. Evades enemy AA while delivering precision standoff strikes.'
+  },
+  stingray: {
+    id: 'stingray',
+    code: 'MQ-25',
+    name: 'Stingray UCAV',
+    role: 'Tanker & Recon',
+    cost: 1400,
+    hp: 100,
+    speed: 155,
+    damage: 10,
+    antiAir: 8,
+    antiShip: 12,
+    range: 250,
+    fireRate: 1.6,
+    maxFuel: 180,
+    maxAmmo: 6,
+    fuelBurn: 1.4,
+    stealth: 0.35,
+    ecmRadius: 0,
+    tankerRadius: 165,
+    color: '#34d399',
+    accent: '#d1fae5',
+    description: 'Autonomous aerial refueler and ISR drone. Refuels nearby friendly jets mid-flight and expands radar.'
+  }
+};
+
+export const CARRIER_UPGRADES = {
+  hull: {
+    id: 'hull',
+    name: 'Hull & Armor Plating',
+    short: 'HULL',
+    maxLevel: 6,
+    baseCost: 500,
+    costMult: 1.65,
+    description: 'Reinforces watertight bulkheads, max hull integrity, and armor damage reduction.',
+    effectText: (lvl) => `Max HP ${800 + (lvl - 1) * 260} | Armor ${(lvl - 1) * 6}%`
+  },
+  catapult: {
+    id: 'catapult',
+    name: 'Flight Deck & Catapults',
+    short: 'CATAPULT',
+    maxLevel: 6,
+    baseCost: 550,
+    costMult: 1.7,
+    description: 'Upgrades from steam catapults to EMALS electromagnetic launchers for rapid sortie cycles.',
+    effectText: (lvl) => `Launch Cycle ${(3.8 - (lvl - 1) * 0.45).toFixed(2)}s | Wear -${(lvl - 1) * 12}%`
+  },
+  radar: {
+    id: 'radar',
+    name: 'AEGIS Radar & CIC',
+    short: 'RADAR',
+    maxLevel: 6,
+    baseCost: 480,
+    costMult: 1.62,
+    description: 'Expands radar detection radius, weather penetration, and missile targeting precision.',
+    effectText: (lvl) => `Range ${440 + (lvl - 1) * 75}m | Weather Pen +${(lvl - 1) * 12}%`
+  },
+  propulsion: {
+    id: 'propulsion',
+    name: 'Nuclear Propulsion & Helm',
+    short: 'PROPULSION',
+    maxLevel: 6,
+    baseCost: 460,
+    costMult: 1.58,
+    description: 'Increases flank speed, rudder responsiveness, and reduces JP-5 fuel consumption.',
+    effectText: (lvl) => `Speed ${46 + (lvl - 1) * 8} kt | Fuel Eff +${(lvl - 1) * 10}%`
+  },
+  defense: {
+    id: 'defense',
+    name: 'CIWS & Sea Sparrow SAM',
+    short: 'DEFENSE',
+    maxLevel: 6,
+    baseCost: 600,
+    costMult: 1.72,
+    description: 'Adds Phalanx rotary autocannons, SAM interceptors, and increases Salvo missile damage.',
+    effectText: (lvl) => `CIWS Rate ${(1.0 + (lvl - 1) * 0.35).toFixed(2)}x | Salvo ${2 + lvl} Missiles`
+  },
+  hangar: {
+    id: 'hangar',
+    name: 'Hangar & Maintenance Bays',
+    short: 'HANGAR',
+    maxLevel: 6,
+    baseCost: 650,
+    costMult: 1.75,
+    description: 'Expands maximum air wing capacity and speeds up deck rearming and airframe repairs.',
+    effectText: (lvl) => `Slots ${4 + (lvl - 1) * 2} Jets | Repair +${(lvl - 1) * 18}%`
+  }
+};
+
+export const CREW_DEPARTMENTS = {
+  deck: {
+    id: 'deck',
+    name: 'Flight Deck Crew',
+    role: 'Catapult & Turnaround',
+    baseHireCost: 300,
+    maxLevel: 5,
+    description: 'Reduces catapult launch cycle and accelerates aircraft rearm/refuel on deck.'
+  },
+  engineering: {
+    id: 'engineering',
+    name: 'Damage Control & Eng.',
+    role: 'Hull & Repair Speed',
+    baseHireCost: 320,
+    maxLevel: 5,
+    description: 'Boosts in-combat Damage Control repairs, reduces hull repair cost, and slows catapult wear.'
+  },
+  pilots: {
+    id: 'pilots',
+    name: 'Air Wing Squadron',
+    role: 'Pilot Skill & Gunnery',
+    baseHireCost: 380,
+    maxLevel: 5,
+    description: 'Improves jet combat accuracy, evasion, and reduces post-sortie airframe fatigue.'
+  },
+  cic: {
+    id: 'cic',
+    name: 'CIC & Radar Ops',
+    role: 'Sensors & ECM',
+    baseHireCost: 340,
+    maxLevel: 5,
+    description: 'Extends radar sweep, speeds up Salvo & ECM cooldowns, and improves missile interception.'
+  }
+};
+
+export const ENEMY_SHIP_TYPES = {
+  patrol: {
+    id: 'patrol',
+    name: 'Fast Attack Craft',
+    code: 'FAC',
+    hp: 110,
+    speed: 62,
+    size: 14,
+    range: 220,
+    damage: 10,
+    fireRate: 2.1,
+    aaPower: 4,
+    bounty: 140,
+    color: '#ef4444'
+  },
+  frigate: {
+    id: 'frigate',
+    name: 'Guided Frigate',
+    code: 'FFG',
+    hp: 250,
+    speed: 46,
+    size: 20,
+    range: 290,
+    damage: 18,
+    fireRate: 2.4,
+    aaPower: 12,
+    bounty: 290,
+    color: '#f97316'
+  },
+  destroyer: {
+    id: 'destroyer',
+    name: 'Aegis Destroyer',
+    code: 'DDG',
+    hp: 420,
+    speed: 42,
+    size: 25,
+    range: 340,
+    damage: 26,
+    fireRate: 2.2,
+    aaPower: 22,
+    bounty: 480,
+    color: '#ef4444'
+  },
+  cruiser: {
+    id: 'cruiser',
+    name: 'Missile Cruiser',
+    code: 'CG',
+    hp: 680,
+    speed: 35,
+    size: 31,
+    range: 390,
+    damage: 36,
+    fireRate: 2.6,
+    aaPower: 30,
+    bounty: 780,
+    color: '#dc2626'
+  },
+  carrier: {
+    id: 'carrier',
+    name: 'Rival Carrier',
+    code: 'CV',
+    hp: 980,
+    speed: 28,
+    size: 42,
+    range: 320,
+    damage: 18,
+    fireRate: 3.0,
+    aaPower: 28,
+    launchesJets: true,
+    launchInterval: 9.5,
+    maxEnemyJets: 4,
+    bounty: 1350,
+    color: '#b91c1c'
+  },
+  battleship: {
+    id: 'battleship',
+    name: 'Dreadnought',
+    code: 'BB',
+    hp: 1450,
+    speed: 24,
+    size: 44,
+    range: 440,
+    damage: 58,
+    fireRate: 3.2,
+    aaPower: 36,
+    bounty: 1850,
+    color: '#991b1b'
+  }
+};
+
+export const OPERATIONS = [
+  {
+    id: 'op-1',
+    sector: 'Sector 01 — Coral Strait',
+    name: 'Coastal Patrol Skirmish',
+    difficulty: 1,
+    weather: 'calm',
+    reward: 650,
+    enemies: ['patrol', 'patrol', 'frigate'],
+    briefing: 'Hostile fast attack craft and a light frigate are raiding shipping lanes. Launch your Hornets and clear the strait.'
+  },
+  {
+    id: 'op-2',
+    sector: 'Sector 02 — Ryukyu Trench',
+    name: 'Convoy Interdiction',
+    difficulty: 2,
+    weather: 'overcast',
+    reward: 1050,
+    enemies: ['patrol', 'frigate', 'frigate', 'destroyer'],
+    briefing: 'An enemy escort group is pushing through heavy swell. Watch out for destroyer SAM fire.'
+  },
+  {
+    id: 'op-3',
+    sector: 'Sector 03 — Kuril Mist',
+    name: 'Fogbank Wolfpack',
+    difficulty: 3,
+    weather: 'fog',
+    reward: 1550,
+    enemies: ['frigate', 'destroyer', 'destroyer', 'patrol', 'patrol'],
+    briefing: 'Dense marine fog cuts radar range. Keep CAP airborne and neutralize the destroyers before they close.'
+  },
+  {
+    id: 'op-4',
+    sector: 'Sector 04 — Luzon Basin',
+    name: 'Cruiser Task Force',
+    difficulty: 4,
+    weather: 'squall',
+    reward: 2200,
+    enemies: ['frigate', 'destroyer', 'cruiser', 'cruiser'],
+    briefing: 'A heavily armed cruiser division is operating inside a tropical squall. Anti-ship bombers or ECM support strongly advised.'
+  },
+  {
+    id: 'op-5',
+    sector: 'Sector 05 — Midway Line',
+    name: 'Rival Carrier Group',
+    difficulty: 5,
+    weather: 'overcast',
+    reward: 3100,
+    enemies: ['frigate', 'destroyer', 'destroyer', 'carrier'],
+    briefing: 'Hostile flat-top spotted launching strike wings. Establish air superiority with interceptors and sink the rival carrier.'
+  },
+  {
+    id: 'op-6',
+    sector: 'Sector 06 — Bering Squall',
+    name: 'North Sea Ambush',
+    difficulty: 6,
+    weather: 'gale',
+    reward: 4200,
+    enemies: ['destroyer', 'destroyer', 'cruiser', 'carrier', 'frigate'],
+    briefing: 'Gale-force seas will punish your catapults and fuel reserves. Manage RTB cycles carefully.'
+  },
+  {
+    id: 'op-7',
+    sector: 'Sector 07 — Iron Shoals',
+    name: 'Dreadnought Vanguard',
+    difficulty: 7,
+    weather: 'squall',
+    reward: 5600,
+    enemies: ['destroyer', 'cruiser', 'cruiser', 'battleship'],
+    briefing: 'A modernized rail-artillery battleship anchors this fleet. Stay outside its main battery range and pound it from the air.'
+  },
+  {
+    id: 'op-8',
+    sector: 'Sector 08 — Abyssal Trench',
+    name: 'Admiral’s Armada',
+    difficulty: 8,
+    weather: 'gale',
+    reward: 8200,
+    enemies: ['destroyer', 'cruiser', 'carrier', 'carrier', 'battleship'],
+    briefing: 'Dual carriers and a dreadnought flagship. Full upgraded air wing, stealth strike, and electronic warfare recommended.'
+  }
+];
