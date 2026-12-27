@@ -649,8 +649,8 @@ export function renderCombatHud(state, snap, engine) {
 
   document.getElementById('hud-op-info').innerHTML = `
     <span>${engine.operation.name}</span>
-    <span class="hud-muted">${snap.weather.name} (${snap.weather.seaState})</span>
-    <span class="hud-muted">${snap.speed} kt</span>
+    <span class="hud-muted">${snap.speed} kt · ${snap.alt ?? 0} ft</span>
+    ${snap.lockedName ? `<span class="hud-accent">Lock ${snap.lockedName} (${snap.lockedDist}m)</span>` : ''}
   `;
 
   document.getElementById('hud-hostiles').innerHTML = `
